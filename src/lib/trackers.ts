@@ -98,6 +98,12 @@ export interface Tracker {
   summary: string[];
   /** Field id used as the "severity" (0–10) of an entry, for charts and calendar heat. */
   severityField?: string;
+  /**
+   * Repeat a recent entry. `fields` are copied from it, `label` names it on the
+   * button. With `oneTap`, tapping saves a new entry straight away (for things
+   * logged many times, like medicines or drinks); otherwise it fills in the form.
+   */
+  repeat?: { fields: string[]; label: string[]; oneTap?: boolean; onlyWhen?: { field: string; in: string[] } };
   references: Reference[];
 }
 
@@ -165,6 +171,7 @@ export const TRACKERS: Tracker[] = [
       { id: "impact", label: "Impact on your day", type: "single", options: impactOptions },
     ],
     summary: ["symptoms", "severity", "impact"],
+    repeat: { fields: ["symptoms", "triggers"], label: ["symptoms"] },
     severityField: "severity",
     references: [
       {
@@ -249,6 +256,7 @@ export const TRACKERS: Tracker[] = [
       },
     ],
     summary: ["meal", "items", "contains", "after"],
+    repeat: { fields: ["meal", "items", "contains", "portion"], label: ["items"] },
     references: [
       {
         label: "NHS: diet and lifestyle for IBS",
@@ -400,6 +408,7 @@ export const TRACKERS: Tracker[] = [
       { id: "impact", label: "Impact on your day", type: "single", options: impactOptions },
     ],
     summary: ["severity", "location", "durationHours", "medClass"],
+    repeat: { fields: ["location", "feel", "with", "medClass", "medName", "triggers"], label: ["location", "medName"] },
     severityField: "severity",
     references: [
       { label: "NICE CG150: Headaches in over 12s", url: "https://www.nice.org.uk/guidance/cg150", source: "NICE" },
@@ -450,6 +459,7 @@ export const TRACKERS: Tracker[] = [
       { id: "impact", label: "Impact on your day", type: "single", options: impactOptions },
     ],
     summary: ["location", "severity", "character"],
+    repeat: { fields: ["location", "character", "when", "helped"], label: ["location", "character"] },
     severityField: "severity",
     references: [
       { label: "NICE NG193: Chronic pain", url: "https://www.nice.org.uk/guidance/ng193", source: "NICE" },
@@ -527,6 +537,7 @@ export const TRACKERS: Tracker[] = [
       { id: "naps", label: "Naps during the day", type: "number", unit: "mins", min: 0, max: 600, step: 15, presets: [0, 20, 60, 120] },
     ],
     summary: ["hours", "quality", "refreshed"],
+    repeat: { fields: ["bedtime", "waketime", "hours"], label: ["bedtime", "waketime"] },
     references: [{ label: "NHS: insomnia", url: "https://www.nhs.uk/conditions/insomnia/", source: "NHS" }],
   },
   {
@@ -588,6 +599,7 @@ export const TRACKERS: Tracker[] = [
       { id: "impact", label: "Impact on your day", type: "single", options: impactOptions },
     ],
     summary: ["flow", "pain", "symptoms"],
+    repeat: { fields: ["flow", "symptoms"], label: ["flow", "symptoms"] },
     severityField: "pain",
     references: [
       { label: "NHS: heavy periods", url: "https://www.nhs.uk/conditions/heavy-periods/", source: "NHS" },
@@ -657,6 +669,7 @@ export const TRACKERS: Tracker[] = [
       { id: "pain", label: "Pain or burning", type: "boolean", showIf: { field: "kind", in: ["wee"] } },
     ],
     summary: ["kind", "volume", "urgency", "leakSize"],
+    repeat: { fields: ["kind", "drinkType", "volume"], label: ["drinkType", "volume"], oneTap: true, onlyWhen: { field: "kind", in: ["drink"] } },
     references: [
       { label: "NICE QS77: bladder diaries", url: "https://www.nice.org.uk/guidance/qs77", source: "NICE" },
       { label: "NHS: urinary incontinence", url: "https://www.nhs.uk/conditions/urinary-incontinence/", source: "NHS" },
@@ -708,6 +721,7 @@ export const TRACKERS: Tracker[] = [
       { id: "sideEffects", label: "Side effects", type: "text", placeholder: "Any you noticed" },
     ],
     summary: ["name", "dose", "effect"],
+    repeat: { fields: ["name", "dose", "kind", "reason"], label: ["name", "dose"], oneTap: true },
     references: [],
   },
   {

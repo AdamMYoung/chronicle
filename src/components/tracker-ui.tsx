@@ -41,12 +41,12 @@ export function TrackerTile({ tracker, compact }: { tracker: Tracker; compact?: 
       href={`/log/${tracker.id}/`}
       className={cn(
         "group flex items-center gap-3 rounded-2xl border bg-card p-3 transition-all outline-none hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
-        compact ? "min-h-16" : "min-h-20 p-4",
+        compact ? "min-h-20 flex-col justify-center gap-1.5 p-2 text-center sm:min-h-16 sm:flex-row sm:justify-start sm:gap-3 sm:p-3 sm:text-left" : "min-h-20 p-4",
       )}
     >
       <TrackerIcon tracker={tracker} />
       <span className="min-w-0">
-        <span className="block font-medium leading-tight">{compact ? tracker.short : tracker.name}</span>
+        <span className={cn("block leading-tight font-medium", compact && "text-sm sm:text-base")}>{compact ? tracker.short : tracker.name}</span>
         {!compact && <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{tracker.description}</span>}
       </span>
     </Link>

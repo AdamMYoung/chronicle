@@ -55,6 +55,8 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 | Mood & stress | Mood, stress, anxiety | |
 | Appointments & tests | Who you saw, what was decided, tests, follow-up date | |
 
+**Quick logging.** Medicines and drinks you've logged before can be logged again in one tap, from the Today page or the diary itself, with an Undo. Other diaries offer "start from a recent entry" to fill in the form with what you usually log (meals, headache pattern, sleep times), and every form has time shortcuts (now, 30 minutes ago, yesterday).
+
 **Body map and head map.** Tap where it hurts on a front and back body, or on a face and the back of the head. Left and right are recorded, so one-sided headaches and pain patterns show clearly. Insights and the GP report turn them into heat maps.
 
 **Ways to see your data**

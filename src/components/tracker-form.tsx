@@ -14,12 +14,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { BristolPicker, MultiSelect, NumberField, ScalePicker, SingleSelect, SymptomPicker } from "./fields";
+import { BristolPicker, Chip, MultiSelect, NumberField, ScalePicker, SingleSelect, SymptomPicker } from "./fields";
 import { References } from "./references";
 import { RegionMapPicker } from "./region-map";
+import { QuickRepeat } from "./quick-repeat";
 import { BODY_MAP, HEAD_MAP } from "@/lib/body-map";
 
 type Values = Record<string, FieldValue>;
+
+const TIME_SHORTCUTS = [
+  { label: "Now", ms: 0 },
+  { label: "30 min ago", ms: 30 * 60_000 },
+  { label: "1 hour ago", ms: 60 * 60_000 },
+  { label: "2 hours ago", ms: 2 * 60 * 60_000 },
+  { label: "Yesterday", ms: 24 * 60 * 60_000 },
+];
 
 function useRecentSymptoms() {
   return (
@@ -210,11 +219,20 @@ export function TrackerForm({ tracker, entry }: { tracker: Tracker; entry?: Entr
         save();
       }}
     >
+      {!entry && <QuickRepeat tracker={tracker} onFill={(v) => setValues((prev) => ({ ...prev, ...v }))} />}
+
       <div className="grid gap-2">
         <Label htmlFor="at" className="text-base">
           When
         </Label>
         <Input id="at" type="datetime-local" className="h-11 max-w-64 text-base" value={at} onChange={(e) => setAt(e.target.value)} />
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Quick times">
+          {TIME_SHORTCUTS.map((t) => (
+            <Chip key={t.label} selected={false} onClick={() => setAt(toLocalInput(new Date(Date.now() - t.ms).toISOString()))} className="min-h-9 px-3">
+              {t.label}
+            </Chip>
+          ))}
+        </div>
       </div>
 
       {tracker.fields.map((field) =>

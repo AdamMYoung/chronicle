@@ -23,6 +23,7 @@ This plan comes from research into what UK doctors ask people with chronic illne
 - Local storage, encrypted backup files (iCloud Drive and others), Google Drive sync
 - Installable, works offline, dark mode, large touch targets
 - Body map for pain and head map for headaches, with heat maps in insights and the GP report
+- One-tap logging for medicines and drinks, "start from a recent entry" on other diaries, and time shortcuts
 
 ## Next
 
@@ -51,7 +52,7 @@ Turn "keep a diary" into a plan with a start, an end and a finish line.
 - Until then, backup files saved to iCloud Drive already work on iPhone, iPad and Mac
 
 ### 6. Low-energy mode
-- One-tap "same as yesterday" and "bad day / OK day / good day" logging
+- "Bad day / OK day / good day" one-tap logging
 - Bigger text, fewer questions, option to hide charts
 - Voice notes (recorded and kept on the device, not sent away for transcription)
 

@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { EntryRow } from "@/components/entry-list";
 import { DOT, TrackerTile, useVisibleTrackers } from "@/components/tracker-ui";
+import { QuickAddToday } from "@/components/quick-add-today";
 
 function Welcome({ onClose }: { onClose: () => void }) {
   return (
@@ -98,9 +99,13 @@ export default function TodayPage() {
 
       {loaded && !welcomeDone && <Welcome onClose={() => setWelcomeDone(true)} />}
 
+      <section className="mb-8 empty:hidden">
+        <QuickAddToday visible={trackers.map((t) => t.id)} />
+      </section>
+
       <section className="mb-8">
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Quick log</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-4">
           {trackers.map((t) => (
             <TrackerTile key={t.id} tracker={t} compact />
           ))}
