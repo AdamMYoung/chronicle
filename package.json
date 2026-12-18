@@ -7,8 +7,7 @@
     "build": "next build",
     "lint": "eslint",
     "check:links": "node scripts/check-links.mjs",
-    "preview": "npx serve out",
-    "deploy": "next build && wrangler deploy"
+    "preview": "npx serve out"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -35,8 +34,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5",
-    "wrangler": "^4.176.0"
+    "typescript": "^5"
   },
   "description": "Free, private symptom diary for people living with chronic illness",
   "license": "MIT"
