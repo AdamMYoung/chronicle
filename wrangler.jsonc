@@ -1,0 +1,18 @@
+{
+  // Chronicle is served as static files from Cloudflare Workers (static assets).
+  // There is no Worker code: Cloudflare serves the files in ./out directly.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chronicle",
+  "account_id": "09146ef085d22f9abffcdf2b5ba5698c",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./out",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  // Custom domain on the adammyoung.com zone. Cloudflare creates the proxied
+  // DNS record and the TLS certificate for it.
+  "routes": [{ "pattern": "chronicle.adammyoung.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

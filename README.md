@@ -98,6 +98,7 @@ npm run preview      # serves ./out
 | `npm run build` | Build the static site into `out/` |
 | `npm run preview` | Serve the built `out/` folder locally |
 | `npm run lint` | Run ESLint |
+| `npm run deploy` | Build and deploy to Cloudflare (needs `wrangler login`) |
 | `npm run check:links` | Check every NHS, NICE and charity link still works |
 
 ## Configuration
@@ -114,23 +115,43 @@ There are no secrets. The Google client ID is public by design, and there's no s
 
 1. In [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Google Drive API**.
 2. Set up the **OAuth consent screen**. Add the scope `https://www.googleapis.com/auth/drive.appdata`. This is a non-sensitive scope, so only basic verification is needed.
-3. Under **Credentials**, create an **OAuth client ID** of type *Web application*. Under *Authorised JavaScript origins*, add your site's address (for example `https://chronicle.example.com`) and `http://localhost:3000`.
-4. Put the client ID in `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and rebuild.
+3. Under **Credentials**, create an **OAuth client ID** of type *Web application*. Under *Authorised JavaScript origins*, add `https://chronicle.adammyoung.com` (or your own site's address) and `http://localhost:3000`.
+4. Put the client ID in `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (in `.env.local` for development, and as a GitHub repository variable for deploys) and rebuild.
 
 With the `drive.appdata` scope, Chronicle can only see the one file it creates in a hidden app folder. It can't see anything else in someone's Drive.
 
 ## Deploying
 
-`npm run build` creates a plain static site in `out/`. Any static host works. Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in the host's build settings if you want Drive sync.
+The live site is **https://chronicle.adammyoung.com**, served from Cloudflare.
 
-| Host | Build command | Output folder |
+### How it's hosted
+
+- The static site in `out/` is deployed to a Cloudflare Worker called `chronicle` using [static assets](https://developers.cloudflare.com/workers/static-assets/). There's no Worker code; Cloudflare serves the files directly. Settings are in `wrangler.jsonc`.
+- `chronicle.adammyoung.com` is a Workers **custom domain** on the `adammyoung.com` zone. Cloudflare manages its DNS record (proxied through Cloudflare) and its TLS certificate. The zone's SSL mode is Full (strict).
+- `public/_headers` sets security headers (HSTS, a content security policy that only allows Google sign-in as an outside script, no framing, no referrer) and long caching for build files.
+- Missing pages get the site's 404 page, and `/insights` redirects to `/insights/`.
+
+### Automatic deploys
+
+`.github/workflows/deploy.yml` builds and deploys on every push to `main`. It needs:
+
+| Name | Type | Value |
 | --- | --- | --- |
-| Vercel | `npm run build` | `out` (picked up automatically) |
-| Cloudflare Pages | `npm run build` | `out` |
-| Netlify | `npm run build` | `out` |
-| GitHub Pages | `npm run build` | `out` (needs `basePath` in `next.config.ts` if it isn't served from the root of a domain) |
+| `CLOUDFLARE_API_TOKEN` | Repository **secret** | A Cloudflare API token made from the *Edit Cloudflare Workers* template, limited to this account and the `adammyoung.com` zone |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Repository **variable** (optional) | Google OAuth client ID, for Drive sync |
 
-Serve it over HTTPS. Offline support, encryption and Google sign-in all need it.
+Add them under GitHub → Settings → Secrets and variables → Actions. Until the token is added, the workflow builds the site and skips the deploy with a warning.
+
+### Deploying by hand
+
+```bash
+npx wrangler login
+npm run deploy      # builds, then runs wrangler deploy
+```
+
+### Other hosts
+
+`out/` is a plain static site, so Vercel, Netlify, Cloudflare Pages or GitHub Pages also work (build command `npm run build`, output folder `out`). Serve it over HTTPS: offline support, encryption and Google sign-in all need it.
 
 ## How it works
 
