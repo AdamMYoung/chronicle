@@ -216,9 +216,10 @@ export default function InsightsPage() {
           {data.bristol.total > 0 && (
             <Section title="Bowel habit" description={`${data.bristol.total} logged · about ${data.bristol.perDay ?? "–"} a day on days you logged`}>
               <BristolChart data={data.bristol.counts} />
-              {(data.bristol.blood > 0 || data.bristol.urgent > 0) && (
+              {(data.bristol.blood > 0 || data.bristol.urgent > 0 || data.bristol.fingers > 0) && (
                 <p className="mt-2 text-sm text-muted-foreground">
                   {data.bristol.urgent > 0 && `${data.bristol.urgent} with urgency. `}
+                  {data.bristol.fingers > 0 && `${data.bristol.fingers} needed fingers to help. `}
                   {data.bristol.blood > 0 && `${data.bristol.blood} with blood. Mention this to your GP.`}
                 </p>
               )}

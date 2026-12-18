@@ -40,6 +40,7 @@ const SHORT: Record<string, string> = {
   "pain.severity": "Severity",
   "bowel.blood": "Blood",
   "bowel.pain": "Pain",
+  "bowel.fingers": "Fingers to help",
   "energy.energy": "Energy",
   "energy.crash": "Crash",
   "sleep.quality": "Quality",
@@ -60,6 +61,8 @@ export function summarise(entry: Entry): string {
   for (const id of tracker.summary) {
     const field = tracker.fields.find((f) => f.id === id);
     if (!field) continue;
+    // Yes/no questions only appear in the one-line summary when the answer is yes.
+    if (field.type === "boolean" && entry.values[id] !== true) continue;
     const text = formatValue(field, entry.values[id]);
     if (!text) continue;
     const short = SHORT[`${tracker.id}.${id}`];

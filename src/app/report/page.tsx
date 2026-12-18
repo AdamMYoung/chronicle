@@ -251,10 +251,11 @@ export default function ReportPage() {
           {r.bowel.total > 0 && (
             <>
               <H2>Bowel habit (Bristol Stool Scale)</H2>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                 <Stat label="Bowel movements logged" value={r.bowel.total} />
                 <Stat label="Average per day logged" value={r.bowel.perDay ?? "–"} />
                 <Stat label="With urgency" value={r.bowel.urgent} />
+                <Stat label="Needed fingers to help" value={r.bowel.fingers} />
                 <Stat label="With blood" value={r.bowel.blood} />
               </div>
               <p className="mt-2 text-sm">{r.bowel.counts.filter((c) => c.n).map((c) => `${c.type}: ${c.n}`).join(" · ")}</p>

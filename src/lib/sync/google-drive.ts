@@ -33,6 +33,7 @@ type GoogleOAuth = {
         error_callback?: (e: { type: string; message?: string }) => void;
       }) => TokenClient;
       revoke: (token: string, done?: () => void) => void;
+      hasGrantedAllScopes: (r: TokenResponse, ...scopes: string[]) => boolean;
     };
   };
 };
@@ -71,6 +72,13 @@ export async function authorise(prompt: "" | "consent" = ""): Promise<string> {
       scope: SCOPE,
       callback: (r) => {
         if (r.error || !r.access_token) return reject(new Error(r.error ?? "Google didn't grant access"));
+        // Google lets people untick individual permissions. Without this one,
+        // every Drive request fails with 403.
+        if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) {
+          return reject(
+            new Error("Chronicle needs permission to use its own app folder in your Google Drive. Connect again and leave that box ticked."),
+          );
+        }
         token = { value: r.access_token, expires: Date.now() + (r.expires_in ?? 3600) * 1000 };
         resolve(r.access_token);
       },
@@ -91,8 +99,36 @@ async function api(path: string, init: RequestInit = {}, upload = false) {
     token = null;
     throw new Error("Google Drive access expired. Tap sync to reconnect.");
   }
-  if (!res.ok) throw new Error(`Google Drive error (${res.status})`);
+  if (!res.ok) throw new Error(await driveErrorMessage(res));
   return res;
+}
+
+/** Turn a Drive API error response into something a person can act on. */
+async function driveErrorMessage(res: Response): Promise<string> {
+  let reason = "";
+  let message = "";
+  try {
+    const body = (await res.json()) as {
+      error?: { message?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] };
+    };
+    reason = body.error?.errors?.[0]?.reason ?? body.error?.details?.find((d) => d.reason)?.reason ?? "";
+    message = body.error?.message ?? "";
+  } catch {
+    /* not JSON */
+  }
+  console.warn("Google Drive error", res.status, reason, message);
+  if (res.status === 403) {
+    if (/accessNotConfigured|SERVICE_DISABLED/i.test(reason) || /has not been used|is disabled/i.test(message)) {
+      return "Google Drive sync isn't switched on for this site yet (the Drive API is disabled in its Google project). Please try again later.";
+    }
+    if (/insufficient|scope/i.test(reason) || /insufficient|scope/i.test(message)) {
+      token = null;
+      return "Chronicle doesn't have permission to use its app folder in your Drive. Connect again and leave that box ticked.";
+    }
+    if (/rateLimit|userRateLimit/i.test(reason)) return "Google Drive is busy. Please wait a minute and try again.";
+    if (/storageQuota/i.test(reason)) return "Your Google Drive is full, so the backup couldn't be saved.";
+  }
+  return `Google Drive error (${res.status})${message ? `: ${message}` : ""}`;
 }
 
 async function findFile(): Promise<string | null> {

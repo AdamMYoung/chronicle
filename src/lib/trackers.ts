@@ -281,6 +281,12 @@ export const TRACKERS: Tracker[] = [
         ],
       },
       { id: "straining", label: "Straining", type: "boolean" },
+      {
+        id: "fingers",
+        label: "Needed fingers to help",
+        help: "Sometimes called digital assistance. For example, pressing around your bottom or vagina, or using a finger to help empty your bowel. It's common, and doctors ask about it.",
+        type: "boolean",
+      },
       { id: "incomplete", label: "Felt like I hadn't finished", type: "boolean" },
       {
         id: "blood",
@@ -296,7 +302,7 @@ export const TRACKERS: Tracker[] = [
       { id: "mucus", label: "Mucus", type: "boolean" },
       { id: "pain", label: "Pain", type: "scale", lowLabel: "None", highLabel: "Severe" },
     ],
-    summary: ["bristol", "urgency", "blood"],
+    summary: ["bristol", "urgency", "fingers", "blood"],
     severityField: "pain",
     references: [
       { label: "NICE CG61: IBS in adults", url: "https://www.nice.org.uk/guidance/cg61", source: "NICE" },
