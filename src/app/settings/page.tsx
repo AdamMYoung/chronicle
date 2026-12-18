@@ -228,7 +228,7 @@ export default function SettingsPage() {
           <ShieldCheck className="text-primary" />
           <AlertDescription className="text-foreground/90">
             No account, no tracking. Your {count ?? 0} entries are stored in this browser on this device. Chronicle never receives your health information. Backups go
-            only to storage you choose. <Link href="/privacy/" className="underline">How privacy works</Link>
+            only to storage you choose. <Link href="/privacy/" className="underline">Privacy policy</Link> · <Link href="/terms/" className="underline">Terms</Link>
           </AlertDescription>
         </Alert>
 

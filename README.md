@@ -68,6 +68,7 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 **Information**
 
 - 33 condition pages (IBS, coeliac disease, endometriosis, ME/CFS, PoTS, lupus and more), each linking to its NHS page, NICE guidance and UK charities
+- Privacy policy and terms of use pages, written in plain English
 - Guides: which diary you need, getting the most from a GP appointment, what to do if you feel you're not being listened to, getting ready for common tests, and when to get urgent help
 
 ## Getting started
@@ -113,7 +114,7 @@ There are no secrets. The Google client ID is public by design, and there's no s
 ## Setting up Google Drive sync
 
 1. In [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Google Drive API**.
-2. Set up the **OAuth consent screen**. Add the scope `https://www.googleapis.com/auth/drive.appdata`. This is a non-sensitive scope, so only basic verification is needed.
+2. Set up the **OAuth consent screen**. Add the scope `https://www.googleapis.com/auth/drive.appdata`. This is a non-sensitive scope, so only basic verification is needed. Use `https://chronicle.adammyoung.com/privacy/` as the privacy policy link and `https://chronicle.adammyoung.com/terms/` as the terms of service link, and add `adammyoung.com` as an authorised domain.
 3. Under **Credentials**, create an **OAuth client ID** of type *Web application*. Under *Authorised JavaScript origins*, add `https://chronicle.adammyoung.com` (or your own site's address) and `http://localhost:3000`.
 4. Put the client ID in `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (in `.env.local` for development, and in the Vercel project's environment variables for the live site) and rebuild.
 
