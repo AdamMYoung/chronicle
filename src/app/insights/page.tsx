@@ -10,6 +10,8 @@ import {
   dailySeries,
   findPatterns,
   headacheByMonth,
+  headacheSides,
+  locationCounts,
   periodSummary,
   symptomStats,
   type OutcomeId,
@@ -19,6 +21,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BristolChart, DailyLineChart, HeadacheMonthChart } from "@/components/charts";
+import { RegionHeatMap } from "@/components/region-map";
+import { BODY_MAP, HEAD_MAP } from "@/lib/body-map";
 import { RangePicker, useRange } from "@/components/range-picker";
 import { Chip } from "@/components/fields";
 import { PageHeader } from "@/components/tracker-ui";
@@ -51,6 +55,9 @@ export default function InsightsPage() {
       bristol: bristolDistribution(list),
       headache: headacheByMonth(all ?? []).slice(-6),
       period: periodSummary(all ?? []),
+      pain: locationCounts(list, "pain"),
+      head: locationCounts(list, "headache"),
+      sides: headacheSides(list),
     };
   }, [entries, all, range]);
 
@@ -134,6 +141,25 @@ export default function InsightsPage() {
               </table>
             </div>
           </Section>
+        )}
+
+        {(Object.keys(data.pain).length > 0 || Object.keys(data.head).length > 0) && (
+          <div className="grid gap-6 xl:grid-cols-2">
+            {Object.keys(data.pain).length > 0 && (
+              <Section title="Where it hurts" description="From your pain diary. Darker areas were logged more often.">
+                <RegionHeatMap map={BODY_MAP} counts={data.pain} />
+              </Section>
+            )}
+            {Object.keys(data.head).length > 0 && (
+              <Section title="Where your headaches are" description="From your headache diary. Darker areas were logged more often.">
+                <RegionHeatMap map={HEAD_MAP} counts={data.head} />
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Left side only: {data.sides.left} · Right side only: {data.sides.right} · Both sides: {data.sides.both} · Middle (forehead, top, all round):{" "}
+                  {data.sides.centre}
+                </p>
+              </Section>
+            )}
+          </div>
         )}
 
         <Section title="What tends to come before a bad day?" description="How often something was followed (same day or next day) by the outcome you pick, compared with your other logged days.">

@@ -16,6 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BristolPicker, MultiSelect, NumberField, ScalePicker, SingleSelect, SymptomPicker } from "./fields";
 import { References } from "./references";
+import { RegionMapPicker } from "./region-map";
+import { BODY_MAP, HEAD_MAP } from "@/lib/body-map";
 
 type Values = Record<string, FieldValue>;
 
@@ -49,6 +51,10 @@ function FieldInput({ field, value, onChange, recent }: { field: Field; value: F
       return <MultiSelect options={field.options} value={(value as string[]) ?? []} onChange={onChange} allowCustom={field.allowCustom} />;
     case "symptoms":
       return <SymptomPicker value={(value as string[]) ?? []} onChange={onChange} recent={recent} />;
+    case "bodymap":
+      return <RegionMapPicker map={BODY_MAP} label={field.label} value={(value as string[]) ?? []} onChange={onChange} />;
+    case "headmap":
+      return <RegionMapPicker map={HEAD_MAP} label={field.label} value={(value as string[]) ?? []} onChange={onChange} />;
     case "bristol":
       return <BristolPicker value={value as number | undefined} onChange={onChange} />;
     case "number":

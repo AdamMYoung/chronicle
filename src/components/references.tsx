@@ -10,8 +10,8 @@ export function RefLink({ r }: { r: Reference }) {
       rel="noreferrer"
       className="inline-flex items-center gap-2 rounded-lg py-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
     >
-      <Badge variant="outline" className={r.source === "NHS" ? "border-[#005eb8] text-[#005eb8] dark:border-sky-400 dark:text-sky-300" : ""}>
-        {r.source}
+      <Badge variant="outline" className="font-normal text-muted-foreground">
+        {r.source === "NHS" ? "nhs.uk" : "nice.org.uk"}
       </Badge>
       {r.label}
       <ExternalLink className="size-3.5" />

@@ -48,6 +48,8 @@ export type Field =
   | (BaseField & { type: "multi"; options: Option[]; allowCustom?: boolean })
   | (BaseField & { type: "symptoms" })
   | (BaseField & { type: "bristol" })
+  | (BaseField & { type: "bodymap" })
+  | (BaseField & { type: "headmap" })
   | (BaseField & {
       type: "number";
       unit?: string;
@@ -317,20 +319,7 @@ export const TRACKERS: Tracker[] = [
     fields: [
       { id: "severity", label: "How painful?", type: "scale", lowLabel: "Mild", highLabel: "Unbearable", required: true },
       { id: "durationHours", label: "How long did it last?", type: "number", unit: "hours", min: 0, max: 168, step: 0.5, presets: [0.5, 1, 2, 4, 8, 24, 48, 72] },
-      {
-        id: "location",
-        label: "Where was it?",
-        type: "multi",
-        options: [
-          { value: "left", label: "Left side" },
-          { value: "right", label: "Right side" },
-          { value: "both", label: "Both sides" },
-          { value: "forehead", label: "Forehead" },
-          { value: "behind-eye", label: "Behind one eye" },
-          { value: "back-neck", label: "Back of head / neck" },
-          { value: "band", label: "Band around head" },
-        ],
-      },
+      { id: "location", label: "Where was it?", type: "headmap", help: "Tap each part of your head that hurt. Use the Back view for the back of your head and neck." },
       {
         id: "feel",
         label: "What did it feel like?",
@@ -404,7 +393,7 @@ export const TRACKERS: Tracker[] = [
       { id: "onPeriod", label: "On your period (or due)?", type: "single", options: [...yesNo, { value: "na", label: "Not applicable" }] },
       { id: "impact", label: "Impact on your day", type: "single", options: impactOptions },
     ],
-    summary: ["severity", "durationHours", "medClass", "impact"],
+    summary: ["severity", "location", "durationHours", "medClass"],
     severityField: "severity",
     references: [
       { label: "NICE CG150: Headaches in over 12s", url: "https://www.nice.org.uk/guidance/cg150", source: "NICE" },
@@ -421,30 +410,7 @@ export const TRACKERS: Tracker[] = [
     icon: Zap,
     color: "chart-5",
     fields: [
-      {
-        id: "location",
-        label: "Where?",
-        type: "multi",
-        required: true,
-        allowCustom: true,
-        options: [
-          { value: "head", label: "Head" },
-          { value: "neck", label: "Neck" },
-          { value: "shoulders", label: "Shoulders" },
-          { value: "upper-back", label: "Upper back" },
-          { value: "lower-back", label: "Lower back" },
-          { value: "chest", label: "Chest" },
-          { value: "tummy", label: "Tummy" },
-          { value: "pelvis", label: "Pelvis" },
-          { value: "hips", label: "Hips" },
-          { value: "hands", label: "Hands / wrists" },
-          { value: "arms", label: "Arms / elbows" },
-          { value: "knees", label: "Knees" },
-          { value: "legs", label: "Legs" },
-          { value: "feet", label: "Feet / ankles" },
-          { value: "all-over", label: "All over" },
-        ],
-      },
+      { id: "location", label: "Where does it hurt?", type: "bodymap", required: true },
       { id: "severity", label: "How bad?", type: "scale", lowLabel: "Mild", highLabel: "Worst imaginable", required: true },
       {
         id: "character",

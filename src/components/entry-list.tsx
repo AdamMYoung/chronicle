@@ -39,13 +39,13 @@ export function EntriesByDay({ entries }: { entries: Entry[] }) {
   const groups = new Map<string, Entry[]>();
   for (const e of entries) groups.set(e.day, [...(groups.get(e.day) ?? []), e]);
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       {[...groups.entries()].map(([day, list]) => (
-        <section key={day}>
+        <section key={day} className="min-w-0">
           <h2 className="sticky top-14 z-10 mb-1 bg-background/90 py-1 text-sm font-semibold text-muted-foreground backdrop-blur lg:top-0">
             {friendlyDay(day)} <span className="font-normal">· {list.length}</span>
           </h2>
-          <div className="grid gap-0.5">
+          <div className="grid grid-cols-1 gap-0.5">
             {list.map((e) => (
               <EntryRow key={e.id} entry={e} />
             ))}

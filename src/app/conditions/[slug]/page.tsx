@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { AlertTriangle, ArrowLeft, ExternalLink, Lightbulb } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BookOpenCheck, ExternalLink, Lightbulb } from "lucide-react";
 import { CONDITIONS, getCondition } from "@/lib/conditions";
 import { TRACKER_MAP } from "@/lib/trackers";
 import { symptomLabel } from "@/lib/symptoms";
@@ -43,12 +43,12 @@ export default async function ConditionPage({ params }: PageProps<"/conditions/[
         href={primary.url}
         target="_blank"
         rel="noreferrer"
-        className="mt-5 flex items-center gap-3 rounded-2xl border-2 border-[#005eb8] bg-[#005eb8]/5 p-4 transition-colors hover:bg-[#005eb8]/10 dark:border-sky-400"
+        className="mt-5 flex items-center gap-3 rounded-2xl border-2 border-primary/40 bg-secondary/40 p-4 transition-colors hover:bg-secondary"
       >
-        <span className="rounded bg-[#005eb8] px-1.5 py-0.5 text-sm font-bold text-white">NHS</span>
+        <BookOpenCheck className="size-5 shrink-0 text-primary" />
         <span className="flex-1">
           <span className="block font-semibold">Read the full NHS page on {primary.label}</span>
-          <span className="block text-sm text-muted-foreground">Symptoms, causes, diagnosis and treatment from the NHS website</span>
+          <span className="block text-sm text-muted-foreground">Symptoms, causes, diagnosis and treatment on nhs.uk</span>
         </span>
         <ExternalLink className="size-4" />
       </a>
@@ -150,7 +150,7 @@ export default async function ConditionPage({ params }: PageProps<"/conditions/[
         <Alert>
           <AlertTriangle />
           <AlertDescription>
-            Summarised in our own words from the NHS and NICE pages linked above. This page can&apos;t diagnose you. If you&apos;re worried about a symptom, contact
+            Summarised in our own words from the NHS and NICE pages linked above. Chronicle is independent and isn&apos;t part of, or endorsed by, the NHS. This page can&apos;t diagnose you. If you&apos;re worried about a symptom, contact
             your GP or call{" "}
             <a className="underline" href="https://111.nhs.uk/" target="_blank" rel="noreferrer">
               NHS 111

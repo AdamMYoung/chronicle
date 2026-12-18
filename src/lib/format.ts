@@ -1,6 +1,7 @@
 import type { Entry, FieldValue } from "./db";
 import { BRISTOL, fieldOptionLabel, getTracker, type Field } from "./trackers";
 import { symptomLabel } from "./symptoms";
+import { BODY_MAP, HEAD_MAP, regionLabel } from "./body-map";
 
 /** Human readable value for a field. Returns null when empty. */
 export function formatValue(field: Field, value: FieldValue): string | null {
@@ -8,6 +9,8 @@ export function formatValue(field: Field, value: FieldValue): string | null {
   if (Array.isArray(value)) {
     if (value.length === 0) return null;
     if (field.type === "symptoms") return value.map(symptomLabel).join(", ");
+    if (field.type === "bodymap") return value.map((v) => regionLabel(BODY_MAP, v)).join(", ");
+    if (field.type === "headmap") return value.map((v) => regionLabel(HEAD_MAP, v)).join(", ");
     return value.map((v) => fieldOptionLabel(field, v)).join(", ");
   }
   switch (field.type) {

@@ -1,109 +1,217 @@
 # Chronicle
 
-A free symptom diary for people living with chronic illness.
+**A free, private symptom diary for people living with chronic illness.**
 
-GPs often ask people to keep diaries before they'll investigate further: food diaries, stool diaries, headache diaries, bladder diaries, period diaries. Chronicle puts them all in one place, shows patterns, and turns them into a one-page report to take to an appointment. It also has plain-English pages on conditions that are often slow to diagnose, each linked to the NHS page it's based on.
+GPs often ask people to keep diaries before they'll investigate further: food diaries, stool diaries, headache diaries, bladder diaries, period diaries. Chronicle keeps them all in one place, shows patterns, and turns them into a one-page report to take to an appointment. It also has plain-English pages on conditions that are often slow to diagnose, each linked to the NHS page it's based on.
 
 - **No sign-up.** Open it and start logging.
-- **Your data stays with you.** Everything is stored in your browser. There is no Chronicle server or database.
-- **Back up to storage you already have.** Google Drive (a hidden app folder in your own Drive) or a backup file you save to iCloud Drive, Files, OneDrive or anywhere else. Optional passphrase encryption happens on your device before anything leaves it.
-- **Works on phone and desktop**, can be installed to your home screen, and works offline.
+- **Your data stays with you.** Everything is stored in your browser. Chronicle has no server or database.
+- **Back up to storage you already have.** Google Drive (a hidden app folder in your own Drive), or a backup file saved to iCloud Drive, Files, OneDrive or anywhere else. You can add a passphrase so backups are encrypted on your device first.
+- **Works on phones and computers.** It can be added to your home screen and works offline.
 
-> Chronicle is a diary and information tool. It does not diagnose and is not a medical device.
+> Chronicle is a diary and information tool. It doesn't diagnose and isn't a medical device. It is an independent project and isn't part of, or endorsed by, the NHS or NICE.
 
-## What's in it
-
-**13 diaries**, each with a short note on why doctors ask for it and how long to keep it:
-
-| Diary | Based on |
+| Today | Insights |
 | --- | --- |
-| Symptoms (with impact on daily life) | |
-| Food & drink | NHS IBS advice, NICE CG61 |
-| Bowel (Bristol Stool Scale) | NICE CG61 |
-| Headache (8+ weeks, painkiller days) | NICE CG150 |
-| Pain | NICE NG193 |
-| Energy & activity (crashes after effort) | NICE NG206 |
-| Sleep | NHS insomnia |
-| Period & cycle (flow, clots, pain) | NHS heavy periods, NICE NG73 |
-| Bladder (3+ days) | NICE QS77 |
-| Medicines & supplements | |
-| Lying & standing heart rate | NHS PoTS |
-| Mood & stress | |
-| Appointments & tests | |
+| ![Today page](docs/screenshots/today-desktop.png) | ![Insights page](docs/screenshots/insights-desktop.png) |
+
+| Pain body map | Headache head map | GP report |
+| --- | --- | --- |
+| ![Body map](docs/screenshots/pain-map-mobile.png) | ![Head map](docs/screenshots/head-map-mobile.png) | ![GP report](docs/screenshots/report-mobile.png) |
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Getting started](#getting-started)
+- [Scripts](#scripts)
+- [Configuration](#configuration)
+- [Setting up Google Drive sync](#setting-up-google-drive-sync)
+- [Deploying](#deploying)
+- [How it works](#how-it-works)
+- [Project structure](#project-structure)
+- [Adding a diary or condition](#adding-a-diary-or-condition)
+- [Medical content and safety](#medical-content-and-safety)
+- [Licence](#licence)
+
+## Features
+
+**13 diaries**, each with a short note on why doctors ask for it and how long to keep it.
+
+| Diary | What it records | Based on |
+| --- | --- | --- |
+| Symptoms | What, how bad (0–10), how long, triggers, impact on your day | |
+| Food & drink | Meals, common triggers (gluten, dairy, caffeine…), how you felt after | NHS IBS advice, NICE CG61 |
+| Bowel | Bristol Stool Scale type, urgency, blood, mucus, pain | NICE CG61 |
+| Headache | Head map, severity, duration, other symptoms, painkillers, triggers, period link | NICE CG150 |
+| Pain | Body map, severity, type of pain, swelling, what helped | NICE NG193 |
+| Energy & activity | Energy, activity level, crashes after effort, brain fog | NICE NG206 |
+| Sleep | Times, hours, quality, waking up refreshed | NHS insomnia |
+| Period & cycle | Flow, product changes, clots, pain, other symptoms | NHS heavy periods, NICE NG73 |
+| Bladder | Drinks, wees, volumes, urgency, leaks | NICE QS77 |
+| Medicines | Name, dose, whether it helped, side effects | |
+| Lying & standing heart rate | Readings lying down and 1–10 minutes after standing | NHS PoTS |
+| Mood & stress | Mood, stress, anxiety | |
+| Appointments & tests | Who you saw, what was decided, tests, follow-up date | |
+
+**Body map and head map.** Tap where it hurts on a front and back body, or on a face and the back of the head. Left and right are recorded, so one-sided headaches and pain patterns show clearly. Insights and the GP report turn them into heat maps.
 
 **Ways to see your data**
 
-- **Today**: quick log buttons, today's entries, last 7 days at a glance
-- **History**: searchable, filterable list
+- **Today**: quick-log buttons, today's entries and the last 7 days
+- **History**: searchable, filterable list of everything
 - **Calendar**: month view shaded by how bad each day was
-- **Insights**: daily charts, most frequent symptoms, Bristol stool chart, cycle lengths, headache and painkiller days per month (with the NICE medication overuse thresholds), and a simple "what tends to come before a bad day" comparison
-- **GP report**: pick a date range, add what you want from the appointment, then print, save as PDF or download a CSV
+- **Insights**: daily charts, most frequent symptoms, pain and headache heat maps, Bristol stool chart, cycle lengths, headache and painkiller days per month, and a simple "what tends to come before a bad day" comparison
+- **GP report**: choose a date range, add what you want from the appointment, then print, save as PDF or download a CSV
 
 **Information**
 
-- 33 condition pages (IBS, coeliac disease, endometriosis, ME/CFS, PoTS, lupus and more), written in our own words, each linking to the NHS page and NICE guidance it's based on, plus UK charities
-- Guides: which diary you need, getting the most from a GP appointment, what to do if you feel you're not being listened to, getting ready for common tests, when to get urgent help
+- 33 condition pages (IBS, coeliac disease, endometriosis, ME/CFS, PoTS, lupus and more), each linking to its NHS page, NICE guidance and UK charities
+- Guides: which diary you need, getting the most from a GP appointment, what to do if you feel you're not being listened to, getting ready for common tests, and when to get urgent help
 
-## How it's built
+## Getting started
 
-- [Next.js](https://nextjs.org) 16 (App Router) exported as a **fully static site** (`output: "export"`)
-- [Tailwind CSS](https://tailwindcss.com) 4 and [shadcn/ui](https://ui.shadcn.com) (Base UI)
-- [Dexie](https://dexie.org) over IndexedDB for local storage
-- [Recharts](https://recharts.org) for charts, [lucide](https://lucide.dev) icons
-- Web Crypto (PBKDF2 + AES-256-GCM) for optional encrypted backups
-- Google Identity Services + Drive REST API (`drive.appdata` scope) for Google Drive sync, called straight from the browser
-
-```
-src/
-  app/            pages (today, log, history, calendar, insights, report, conditions, guides, settings)
-  components/     app shell, form fields, charts, shadcn/ui components
-  lib/
-    trackers.ts   every diary, defined as data (add a diary here, no new UI needed)
-    symptoms.ts   shared symptom list
-    conditions.ts conditions library content + NHS/NICE links
-    guides.ts     guide content + sources
-    insights.ts   on-device analysis
-    db.ts         IndexedDB schema
-    sync/         backup files, encryption, Google Drive sync
-scripts/
-  check-links.mjs checks every NHS/NICE/charity link still works
-```
-
-## Running it locally
+You need **Node.js 22 or later** and **npm 10 or later**.
 
 ```bash
+git clone https://github.com/AdamMYoung/chronicle.git
+cd chronicle
 npm install
-npm run dev        # http://localhost:3000
-npm run build      # static site in ./out
-npm run check:links
+npm run dev
 ```
 
-## Setting up Google Drive sync (optional)
+Open http://localhost:3000. Everything works without any configuration. Google Drive sync is optional (see below).
 
-Without this, everything else works and people can still back up with a file.
+To try the production build locally:
+
+```bash
+npm run build        # writes the static site to ./out
+npm run preview      # serves ./out
+```
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the development server on port 3000 |
+| `npm run build` | Build the static site into `out/` |
+| `npm run preview` | Serve the built `out/` folder locally |
+| `npm run lint` | Run ESLint |
+| `npm run check:links` | Check every NHS, NICE and charity link still works |
+
+## Configuration
+
+Copy `.env.example` to `.env.local` and fill in what you need.
+
+| Variable | Required | What it's for |
+| --- | --- | --- |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | No | Turns on Google Drive sync. Without it, Settings says Drive sync isn't set up, and file backups still work. |
+
+There are no secrets. The Google client ID is public by design, and there's no server to hold anything else.
+
+## Setting up Google Drive sync
 
 1. In [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Google Drive API**.
-2. Set up the OAuth consent screen and add the scope `https://www.googleapis.com/auth/drive.appdata`. It's a non-sensitive scope, so only basic verification is needed.
-3. Create an **OAuth client ID** of type *Web application*. Add your site's origin (and `http://localhost:3000`) under *Authorised JavaScript origins*.
-4. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_GOOGLE_CLIENT_ID`.
+2. Set up the **OAuth consent screen**. Add the scope `https://www.googleapis.com/auth/drive.appdata`. This is a non-sensitive scope, so only basic verification is needed.
+3. Under **Credentials**, create an **OAuth client ID** of type *Web application*. Under *Authorised JavaScript origins*, add your site's address (for example `https://chronicle.example.com`) and `http://localhost:3000`.
+4. Put the client ID in `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and rebuild.
 
-The client ID is public by design. There is no client secret, because there is no server.
+With the `drive.appdata` scope, Chronicle can only see the one file it creates in a hidden app folder. It can't see anything else in someone's Drive.
 
 ## Deploying
 
-`npm run build` produces a plain static site in `out/`. Host it anywhere that serves static files: Vercel, Cloudflare Pages, Netlify or GitHub Pages. Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` at build time if you want Drive sync.
+`npm run build` creates a plain static site in `out/`. Any static host works. Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in the host's build settings if you want Drive sync.
 
-## Content and medical safety
+| Host | Build command | Output folder |
+| --- | --- | --- |
+| Vercel | `npm run build` | `out` (picked up automatically) |
+| Cloudflare Pages | `npm run build` | `out` |
+| Netlify | `npm run build` | `out` |
+| GitHub Pages | `npm run build` | `out` (needs `basePath` in `next.config.ts` if it isn't served from the root of a domain) |
 
-- Condition and guide text is written in our own words. It summarises and links to the NHS website and NICE guidance rather than copying them. NHS website content is Crown copyright.
-- The app signposts. It never scores, ranks or estimates how likely a condition is. Under MHRA guidance, software that only records patient data (like a diary) isn't usually a medical device. Adding symptom-checker style scoring would change that, so don't add it without a regulatory review.
-- Safety prompts (for example, blood in poo or chest pain) link to the relevant NHS page and to 111/999.
-- Run `npm run check:links` before releases. CI also runs it every week.
+Serve it over HTTPS. Offline support, encryption and Google sign-in all need it.
 
-## Contributing
+## How it works
 
-Issues and pull requests are welcome, especially from people with lived experience and from clinicians willing to review content. See [ROADMAP.md](./ROADMAP.md) for what's planned.
+- **Static site.** Next.js 16 with `output: "export"`. Every page is pre-built HTML, so it loads quickly and there's no server to run.
+- **Storage.** Entries live in the browser's IndexedDB through [Dexie](https://dexie.org). Deleted entries keep a small marker so deletions sync between devices.
+- **Backups.** A backup is a JSON snapshot. With a passphrase it's encrypted with AES-256-GCM, using a key made from the passphrase with PBKDF2-SHA256 (600,000 rounds), all through the browser's Web Crypto API.
+- **Sync.** Google Drive sync uses Google Identity Services for a short-lived token, then calls the Drive API straight from the browser. Merging keeps the most recently changed version of each entry, so nothing is duplicated.
+- **Offline.** A small service worker caches the app's pages and files. It never sees diary data, which isn't sent over the network.
+- **Insights** are simple counts, averages and comparisons, worked out on the device.
+
+Built with [Next.js](https://nextjs.org), [React](https://react.dev), [Tailwind CSS](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on [Base UI](https://base-ui.com), [Dexie](https://dexie.org), [Recharts](https://recharts.org), [Lucide](https://lucide.dev) icons and [Sonner](https://sonner.emilkowal.ski).
+
+## Project structure
+
+```
+src/
+  app/                 pages: today, log, history, calendar, insights, report,
+                       conditions, guides, settings, privacy
+  components/          app shell, form fields, body/head map, charts, shadcn/ui
+  hooks/               data hooks over IndexedDB
+  lib/
+    trackers.ts        every diary, defined as data
+    body-map.ts        body and head map regions
+    symptoms.ts        shared symptom list
+    conditions.ts      condition pages and their NHS/NICE links
+    guides.ts          guide content and sources
+    insights.ts        on-device analysis
+    db.ts              IndexedDB schema
+    sync/              backup files, encryption, Google Drive
+public/                icons, web app manifest, service worker
+scripts/check-links.mjs
+docs/screenshots/
+```
+
+## Adding a diary or condition
+
+**A new diary:** add an entry to `TRACKERS` in `src/lib/trackers.ts`. Fields are defined as data (`scale`, `single`, `multi`, `number`, `time`, `text`, `bodymap`, `headmap` and so on), and the form, history, calendar, report and CSV pick it up automatically. Include a `why` explaining what doctors use it for, and link the source.
+
+**A new condition:** add an entry to `CONDITIONS` in `src/lib/conditions.ts`. Every condition needs at least one NHS link. Write the summary in your own words, keep it short and plain, and only include facts the linked pages support. Then run `npm run check:links`.
+
+**Ids are stored in people's data.** Don't rename a diary, field, option, symptom or body-map region id once it has been released.
+
+## Medical content and safety
+
+- Condition and guide text is written in our own words. It summarises and links to the NHS website and NICE guidance rather than copying them.
+- The app points people to information and services. It never scores, ranks or estimates how likely a condition is. Under [MHRA guidance](https://www.gov.uk/government/publications/medical-devices-software-applications-apps), software that only records patient data, like a diary, isn't usually a medical device. Symptom checkers that suggest a diagnosis are. Don't add scoring or diagnosis without a regulatory review.
+- Safety prompts (for example blood in poo, or chest pain) link to the relevant NHS page and to NHS 111 and 999.
+- Links are checked every week by CI.
 
 ## Licence
 
-[MIT](./LICENSE)
+### Code and written content
+
+Chronicle's source code and its original written content (condition summaries, guides and in-app text) are released under the [MIT Licence](./LICENSE). You can use, change and share them, including commercially, as long as the copyright notice and licence are kept.
+
+If you publish a version of Chronicle, please keep the links to the NHS and NICE sources and the medical disclaimers, and make it clear your version isn't the original project.
+
+### NHS, NICE and other sources
+
+- Chronicle links to the [NHS website](https://www.nhs.uk) and [NICE](https://www.nice.org.uk). It doesn't copy their content. NHS website content is © Crown copyright and NICE content is © NICE. Neither is covered by this repository's licence.
+- "NHS" is a registered trade mark. Chronicle doesn't use the NHS logo or identity and isn't affiliated with or endorsed by the NHS or NICE.
+- Charity names and links are included for signposting only.
+- The Bristol Stool Scale descriptions are short paraphrases of a widely used clinical scale. The stool, body and head drawings are original to this project.
+
+### Third-party software
+
+Chronicle is built on open-source packages, each under its own licence:
+
+| Package | Licence |
+| --- | --- |
+| Next.js, React, React DOM | MIT |
+| Tailwind CSS, tw-animate-css | MIT |
+| shadcn/ui, Base UI | MIT |
+| Recharts, Sonner, next-themes | MIT |
+| Dexie, dexie-react-hooks | Apache 2.0 |
+| class-variance-authority | Apache 2.0 |
+| Lucide icons (`lucide-react`) | ISC |
+| Geist and Geist Mono fonts | SIL Open Font Licence 1.1 |
+
+The full licence texts are included in each package under `node_modules` after installing.
+
+## Contributing
+
+Issues and pull requests are welcome, especially from people with lived experience of chronic illness and from clinicians willing to review content. See [ROADMAP.md](./ROADMAP.md) for what's planned.

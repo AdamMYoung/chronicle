@@ -114,7 +114,7 @@ export default function TodayPage() {
             {entries === undefined ? null : entries.length === 0 ? (
               <p className="p-4 text-sm text-muted-foreground">Nothing yet today. Even a quick &ldquo;how bad, 0–10&rdquo; helps build the picture.</p>
             ) : (
-              <div className="grid gap-0.5">
+              <div className="grid grid-cols-1 gap-0.5">
                 {entries.map((e) => (
                   <EntryRow key={e.id} entry={e} />
                 ))}

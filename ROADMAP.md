@@ -22,6 +22,7 @@ This plan comes from research into what UK doctors ask people with chronic illne
 - 33 condition pages and 5 guides, every page linked to the NHS
 - Local storage, encrypted backup files (iCloud Drive and others), Google Drive sync
 - Installable, works offline, dark mode, large touch targets
+- Body map for pain and head map for headaches, with heat maps in insights and the GP report
 
 ## Next
 
@@ -49,11 +50,7 @@ Turn "keep a diary" into a plan with a start, an end and a finish line.
 - Needs an Apple Developer account and a CloudKit container. The `sync/` code is set up for a second provider.
 - Until then, backup files saved to iCloud Drive already work on iPhone, iPad and Mac
 
-### 6. Body map
-- Tap where it hurts on a front/back outline instead of choosing from a list
-- Heat map of pain locations in insights and the report
-
-### 7. Low-energy mode
+### 6. Low-energy mode
 - One-tap "same as yesterday" and "bad day / OK day / good day" logging
 - Bigger text, fewer questions, option to hide charts
 - Voice notes (recorded and kept on the device, not sent away for transcription)

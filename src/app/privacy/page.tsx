@@ -23,7 +23,7 @@ export default function PrivacyPage() {
       <h2 className="pt-2 text-xl font-semibold">Medical information</h2>
       <p>
         Chronicle is a diary and information tool. It doesn&apos;t diagnose or give medical advice. Condition information is summarised from, and linked to, the
-        NHS website and NICE guidance.
+        NHS website and NICE guidance. Chronicle is an independent, free project. It isn&apos;t part of, or endorsed by, the NHS or NICE.
       </p>
       <h2 className="pt-2 text-xl font-semibold">Open source</h2>
       <p>

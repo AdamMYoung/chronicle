@@ -9,6 +9,7 @@ import type { Entry } from "./db";
 import { shiftDay } from "./format";
 import { TRACKER_MAP, fieldOptionLabel } from "./trackers";
 import { symptomLabel } from "./symptoms";
+import { sideOf } from "./body-map";
 
 export function daysBetween(from: string, to: string) {
   const out: string[] = [];
@@ -271,4 +272,29 @@ export function findPatterns(entries: Entry[], outcome: OutcomeId, lagDays = 1, 
     results.push({ id, label, exposedDays: days.size, hitAfter, rateExposed, rateOther });
   }
   return results.sort((a, b) => b.rateExposed - b.rateOther - (a.rateExposed - a.rateOther));
+}
+
+/* ---------- Where it hurts ---------- */
+
+/** How many entries of a type mention each body/head region. */
+export function locationCounts(entries: Entry[], type: "pain" | "headache"): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const e of entries) {
+    if (e.type !== type) continue;
+    for (const id of arr(e.values.location)) counts[id] = (counts[id] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Headaches by side: one-sided headaches are one of the things NICE uses to tell headache types apart. */
+export function headacheSides(entries: Entry[]) {
+  const out = { left: 0, right: 0, both: 0, centre: 0, unknown: 0 };
+  for (const e of entries) {
+    if (e.type !== "headache") continue;
+    const ids = arr(e.values.location);
+    const s = sideOf(ids);
+    if (!s) out.unknown++;
+    else out[s]++;
+  }
+  return out;
 }

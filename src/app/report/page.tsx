@@ -9,7 +9,9 @@ import { dayLabel, entryRows, timeLabel } from "@/lib/format";
 import {
   bristolDistribution,
   headacheByMonth,
+  headacheSides,
   impactStats,
+  locationCounts,
   medicationSummary,
   periodSummary,
   symptomStats,
@@ -21,6 +23,8 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { RangePicker, useRange } from "@/components/range-picker";
 import { PageHeader } from "@/components/tracker-ui";
+import { RegionHeatMap } from "@/components/region-map";
+import { BODY_MAP, HEAD_MAP } from "@/lib/body-map";
 
 function H2({ children }: { children: React.ReactNode }) {
   return <h2 className="mt-8 mb-2 break-after-avoid border-b pb-1 text-lg font-semibold">{children}</h2>;
@@ -81,6 +85,9 @@ export default function ReportPage() {
       impact: impactStats(list),
       symptoms: symptomStats(list),
       headache: headacheByMonth(list),
+      painAt: locationCounts(list, "pain"),
+      headAt: locationCounts(list, "headache"),
+      sides: headacheSides(list),
       bowel: bristolDistribution(list),
       period: periodSummary(list),
       meds: medicationSummary(list),
@@ -137,7 +144,7 @@ export default function ReportPage() {
       {entries.length === 0 ? (
         <div className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">Nothing logged in this period.</div>
       ) : (
-        <article className="rounded-2xl border bg-card p-5 sm:p-8 print:border-0 print:p-0">
+        <article className="rounded-2xl border bg-card p-4 sm:p-8 print:border-0 print:p-0">
           <header className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h1 className="text-2xl font-semibold">Symptom diary summary{name ? ` – ${name}` : ""}</h1>
@@ -171,55 +178,73 @@ export default function ReportPage() {
           {r.symptoms.length > 0 && (
             <>
               <H2>Symptoms</H2>
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-muted-foreground">
                     <th className="py-1.5 font-medium">Symptom</th>
-                    <th className="py-1.5 text-right font-medium">Days</th>
-                    <th className="py-1.5 text-right font-medium">Avg severity</th>
-                    <th className="py-1.5 text-right font-medium">Worst</th>
+                    <th className="py-1.5 pl-3 text-right font-medium">Days</th>
+                    <th className="py-1.5 pl-3 text-right font-medium">Avg severity</th>
+                    <th className="py-1.5 pl-3 text-right font-medium">Worst</th>
                   </tr>
                 </thead>
                 <tbody>
                   {r.symptoms.map((s) => (
                     <tr key={s.id} className="border-t">
                       <td className="py-1.5">{s.label}</td>
-                      <td className="py-1.5 text-right tabular-nums">
+                      <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">
                         {s.days} of {r.days}
                       </td>
-                      <td className="py-1.5 text-right tabular-nums">{s.avg ?? "–"}/10</td>
-                      <td className="py-1.5 text-right tabular-nums">{s.max ?? "–"}/10</td>
+                      <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{s.avg ?? "–"}/10</td>
+                      <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{s.max ?? "–"}/10</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </>
           )}
 
           {r.headache.length > 0 && (
             <>
               <H2>Headaches</H2>
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-muted-foreground">
                     <th className="py-1.5 font-medium">Month</th>
-                    <th className="py-1.5 text-right font-medium">Headache days</th>
-                    <th className="py-1.5 text-right font-medium">Paracetamol/aspirin/NSAID days</th>
-                    <th className="py-1.5 text-right font-medium">Triptan/combination/opioid days</th>
+                    <th className="py-1.5 pl-3 text-right font-medium">Headache days</th>
+                    <th className="py-1.5 pl-3 text-right font-medium">Paracetamol / aspirin / NSAID days</th>
+                    <th className="py-1.5 pl-3 text-right font-medium">Triptan / combination / opioid days</th>
                   </tr>
                 </thead>
                 <tbody>
                   {r.headache.map((m) => (
                     <tr key={m.month} className="border-t">
                       <td className="py-1.5">{m.label}</td>
-                      <td className="py-1.5 text-right tabular-nums">{m.headacheDays}</td>
-                      <td className="py-1.5 text-right tabular-nums">{m.simpleDays}</td>
-                      <td className="py-1.5 text-right tabular-nums">{m.strongDays}</td>
+                      <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{m.headacheDays}</td>
+                      <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{m.simpleDays}</td>
+                      <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{m.strongDays}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
               <p className="mt-1 text-xs text-muted-foreground">Partial months are counted only for the days inside the selected period.</p>
+              {Object.keys(r.headAt).length > 0 && (
+                <div className="print-avoid mt-4">
+                  <h3 className="mb-2 text-sm font-semibold">Where the headaches were</h3>
+                  <RegionHeatMap map={HEAD_MAP} counts={r.headAt} className="sm:grid-cols-[minmax(0,16rem)_1fr]" />
+                  <p className="mt-2 text-sm">
+                    Left side only: {r.sides.left} · Right side only: {r.sides.right} · Both sides: {r.sides.both} · Middle: {r.sides.centre}
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+
+          {Object.keys(r.painAt).length > 0 && (
+            <>
+              <H2>Where it hurts</H2>
+              <div className="print-avoid">
+                <RegionHeatMap map={BODY_MAP} counts={r.painAt} className="sm:grid-cols-[minmax(0,16rem)_1fr]" />
+              </div>
             </>
           )}
 
@@ -263,7 +288,7 @@ export default function ReportPage() {
           {r.meds.length > 0 && (
             <>
               <H2>Medicines & supplements</H2>
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-muted-foreground">
                     <th className="py-1.5 font-medium">Name</th>
@@ -286,7 +311,7 @@ export default function ReportPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </>
           )}
 
@@ -319,18 +344,18 @@ export default function ReportPage() {
                     <h3 className="mb-1 font-semibold">
                       {t.name} <span className="font-normal text-muted-foreground">({list.length})</span>
                     </h3>
-                    <table className="w-full text-xs">
+                    <div className="overflow-x-auto"><table className="w-full text-xs">
                       <tbody>
                         {list.map((e) => (
                           <tr key={e.id} className="print-avoid border-t align-top">
-                            <td className="w-32 py-1 pr-2 whitespace-nowrap text-muted-foreground">
+                            <td className="w-24 py-1 pr-2 text-muted-foreground sm:w-32 sm:whitespace-nowrap">
                               {e.day} {timeLabel(e.at)}
                             </td>
                             <td className="py-1">{entryRows(e).map((row) => `${row.label}: ${row.value}`).join(" · ")}</td>
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                 );
               })}

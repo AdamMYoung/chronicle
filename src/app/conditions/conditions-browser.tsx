@@ -96,8 +96,8 @@ export function ConditionsBrowser() {
                   <Link key={c.slug} href={`/conditions/${c.slug}/`} className="rounded-2xl border bg-card p-4 transition-all hover:-translate-y-0.5 hover:shadow-md">
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="font-semibold">{c.name}</h3>
-                      <Badge variant="outline" className="shrink-0 border-[#005eb8] text-[#005eb8] dark:border-sky-400 dark:text-sky-300">
-                        NHS
+                      <Badge variant="outline" className="shrink-0 font-normal text-muted-foreground">
+                        nhs.uk
                       </Badge>
                     </div>
                     <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{c.summary}</p>

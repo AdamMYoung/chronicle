@@ -25,7 +25,11 @@ function WhichDiary() {
         <div key={t.id} className="rounded-2xl border bg-card p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-semibold">{t.name}</h2>
-            {t.duration && <Badge variant="secondary">{t.duration}</Badge>}
+            {t.duration && (
+              <Badge variant="secondary" className="h-auto whitespace-normal py-0.5">
+                {t.duration}
+              </Badge>
+            )}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{t.why}</p>
           <Link href={`/log/${t.id}/`} className="mt-2 inline-block text-sm font-medium text-primary hover:underline">
