@@ -73,6 +73,10 @@ const sections: LegalSection[] = [
         lets Chronicle create, read and update its own file in a hidden app folder in your Drive. It can&apos;t see, open or change anything else in your Drive.
       </>,
       <>
+        So that the Connect button works first time, the Settings page loads Google&apos;s sign-in script when Drive sync is available. As with any
+        request to Google, Google can see your IP address when it loads. Nothing from your diary is sent.
+      </>,
+      <>
         Chronicle uses this access only to save and load your own Chronicle backup, in your browser, so you can keep your devices in step. The data is not sent to
         us, is not used for advertising, is not sold, and is not used to train AI models. Access tokens are held in your browser&apos;s memory for up to an hour
         and are not stored.

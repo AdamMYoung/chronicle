@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cloud, CloudOff, Download, KeyRound, Loader2, RefreshCw, ShieldCheck, Smartphone, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useEntryCount, useMeta, usePendingChanges, usePersistentState } from "@/hooks/use-data";
@@ -11,7 +11,7 @@ import { TRACKERS } from "@/lib/trackers";
 import { wipeAllData } from "@/lib/db";
 import { createBackupFile, restoreBackupFile, shareOrDownload } from "@/lib/sync/backup-file";
 import { PassphraseRequiredError } from "@/lib/sync/snapshot";
-import { connectDrive, deleteCloudCopy, disconnectDrive, driveConfigured, syncNow } from "@/lib/sync/google-drive";
+import { connectDrive, deleteCloudCopy, disconnectDrive, driveConfigured, preloadGis, syncNow } from "@/lib/sync/google-drive";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,6 +93,15 @@ function GoogleDrive() {
   const pending = usePendingChanges() ?? 0;
   const hasAccess = useDriveAccess();
   const { busy, run } = useBusy();
+  // Get Google's sign-in ready before the tap, so the first tap opens it.
+  const [gisReady, setGisReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    preloadGis().then(() => live && setGisReady(true));
+    return () => {
+      live = false;
+    };
+  }, []);
   const report = (r: { added: number; updated: number }) =>
     toast.success(r.added + r.updated ? `Synced – ${r.added} added, ${r.updated} updated from Drive` : "Synced with Google Drive");
 
@@ -143,8 +152,16 @@ function GoogleDrive() {
           </div>
         </>
       ) : (
-        <Button className="justify-self-start" disabled={!!busy} onClick={() => run("connect", async () => { report(await connectDrive()); })}>
-          {busy === "connect" ? <Loader2 className="animate-spin" /> : <Cloud />} Connect Google Drive
+        <Button
+          className="justify-self-start"
+          disabled={!!busy || !gisReady}
+          onClick={() =>
+            run("connect", async () => {
+              report(await connectDrive());
+            })
+          }
+        >
+          {busy === "connect" || !gisReady ? <Loader2 className="animate-spin" /> : <Cloud />} Connect Google Drive
         </Button>
       )}
     </div>

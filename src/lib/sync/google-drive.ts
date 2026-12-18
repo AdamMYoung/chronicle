@@ -69,8 +69,14 @@ let gisLoading: Promise<GoogleOAuth> | null = null;
  * Load Google's sign-in script ahead of time. Browsers only allow the sign-in
  * popup straight after a tap, so the script must already be there by then.
  */
-export function preloadGis() {
-  if (driveConfigured()) loadGis().catch(() => {});
+export function preloadGis(): Promise<boolean> {
+  if (!driveConfigured()) return Promise.resolve(false);
+  return loadGis()
+    .then((google) => {
+      getTokenClient(google);
+      return true;
+    })
+    .catch(() => false);
 }
 
 function loadGis(): Promise<GoogleOAuth> {
@@ -90,31 +96,76 @@ function loadGis(): Promise<GoogleOAuth> {
   return gisLoading;
 }
 
-/** Must be called from a user gesture the first time (opens Google's popup). */
-export async function authorise(prompt: "" | "consent" = ""): Promise<string> {
-  if (hasValidToken()) return token!.value;
-  if (!driveConfigured()) throw new Error("Google Drive sync isn't configured on this site.");
-  const google = await loadGis();
-  return new Promise((resolve, reject) => {
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: GOOGLE_CLIENT_ID,
-      scope: SCOPE,
-      callback: (r) => {
-        if (r.error || !r.access_token) return reject(new Error(r.error ?? "Google didn't grant access"));
-        // Google lets people untick individual permissions. Without this one,
-        // every Drive request fails with 403.
-        if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) {
-          return reject(
-            new Error("Chronicle needs permission to use its own app folder in your Google Drive. Connect again and leave that box ticked."),
-          );
-        }
-        setToken({ value: r.access_token, expires: Date.now() + (r.expires_in ?? 3600) * 1000 });
-        resolve(r.access_token);
-      },
-      error_callback: (e) => reject(new Error(e.message ?? e.type)),
-    });
+type Pending = { resolve: (token: string) => void; reject: (e: Error) => void };
+let tokenClient: TokenClient | null = null;
+let pending: Pending | null = null;
+
+function errorFor(type: string, message?: string) {
+  switch (type) {
+    case "popup_failed_to_open":
+      return "Your browser blocked Google's sign-in window. Allow pop-ups for this site, then try again.";
+    case "popup_closed":
+      return "The Google sign-in window was closed before it finished.";
+    default:
+      return message || "Google sign-in didn't finish. Please try again.";
+  }
+}
+
+/**
+ * One token client for the whole visit, created as soon as Google's script is
+ * ready. Google's guidance is to create it up front, so a tap can open the
+ * sign-in window straight away instead of after a network request, which
+ * browsers (Safari especially) treat as an unwanted pop-up and block.
+ */
+function getTokenClient(google: GoogleOAuth): TokenClient {
+  tokenClient ??= google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: SCOPE,
+    callback: (r) => {
+      const p = pending;
+      pending = null;
+      if (!p) return;
+      if (r.error || !r.access_token) return p.reject(new Error(errorFor(r.error ?? "", "Google didn't give Chronicle access.")));
+      // Google lets people untick individual permissions. Without this one,
+      // every Drive request fails with 403.
+      if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) {
+        return p.reject(
+          new Error("Chronicle needs permission to use its own app folder in your Google Drive. Connect again and leave that box ticked."),
+        );
+      }
+      setToken({ value: r.access_token, expires: Date.now() + (r.expires_in ?? 3600) * 1000 });
+      p.resolve(r.access_token);
+    },
+    error_callback: (e) => {
+      const p = pending;
+      pending = null;
+      p?.reject(new Error(errorFor(e.type, e.message)));
+    },
+  });
+  return tokenClient;
+}
+
+/** Ask Google for a token. Opens Google's window, so call it straight from a tap. */
+function requestToken(google: GoogleOAuth, prompt: "" | "consent"): Promise<string> {
+  const client = getTokenClient(google);
+  pending?.reject(new Error("Google sign-in was restarted."));
+  return new Promise<string>((resolve, reject) => {
+    pending = { resolve, reject };
     client.requestAccessToken({ prompt });
   });
+}
+
+/** Must be called from a user gesture the first time (opens Google's popup). */
+export function authorise(prompt: "" | "consent" = ""): Promise<string> {
+  if (hasValidToken()) return Promise.resolve(token!.value);
+  if (!driveConfigured()) return Promise.reject(new Error("Google Drive sync isn't configured on this site."));
+  // Script already loaded: open Google's window now, inside the tap, with no
+  // waiting first. This is what makes the first try work.
+  const ready = window.google?.accounts?.oauth2;
+  if (ready) return requestToken(window.google!, prompt);
+  // Not loaded yet (shouldn't happen once Settings has preloaded it). Load it,
+  // then try; if the browser blocks the window, the message says what to do.
+  return loadGis().then((google) => requestToken(google, prompt));
 }
 
 async function api(path: string, init: RequestInit = {}, upload = false) {
