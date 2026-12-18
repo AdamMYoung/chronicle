@@ -1,0 +1,144 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { Menu, NotebookPen, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { NAV_LEARN, NAV_MAIN, NAV_SETTINGS, isActive, type NavItem } from "./nav";
+import { ThemeToggle } from "./theme-toggle";
+import { SyncStatus } from "./sync-status";
+
+function Brand() {
+  return (
+    <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+      <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
+        <NotebookPen className="size-4" />
+      </span>
+      <span className="text-lg">Chronicle</span>
+    </Link>
+  );
+}
+
+function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return (
+    <ul className="grid gap-0.5">
+      {items.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+                active && "bg-accent text-accent-foreground",
+              )}
+            >
+              <item.icon className="size-4" />
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <nav aria-label="Main" className="flex flex-1 flex-col gap-6">
+      <NavLinks items={NAV_MAIN} onNavigate={onNavigate} />
+      <div>
+        <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/80">Learn</p>
+        <NavLinks items={NAV_LEARN} onNavigate={onNavigate} />
+      </div>
+      <div className="mt-auto grid gap-2">
+        <NavLinks items={[NAV_SETTINGS]} onNavigate={onNavigate} />
+        <SyncStatus />
+      </div>
+    </nav>
+  );
+}
+
+const MOBILE_TABS: NavItem[] = [NAV_MAIN[0], NAV_MAIN[2], NAV_MAIN[1], NAV_MAIN[4], NAV_MAIN[5]];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="flex min-h-dvh">
+      {/* Desktop sidebar */}
+      <aside className="no-print sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 border-r bg-sidebar p-4 lg:flex">
+        <Brand />
+        <SidebarContent />
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile header */}
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/85 px-4 backdrop-blur lg:hidden">
+          <Brand />
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <Button variant="ghost" size="icon-lg" aria-label="Open menu" onClick={() => setOpen(true)}>
+              <Menu className="size-5" />
+            </Button>
+          </div>
+        </header>
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetContent side="right" className="w-72 p-4">
+            <SheetHeader className="p-0">
+              <SheetTitle>Menu</SheetTitle>
+            </SheetHeader>
+            <SidebarContent onNavigate={() => setOpen(false)} />
+          </SheetContent>
+        </Sheet>
+
+        <div className="no-print hidden justify-end px-8 pt-4 lg:flex">
+          <ThemeToggle />
+        </div>
+
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pb-12">{children}</main>
+
+        {/* Mobile bottom tabs */}
+        <nav
+          aria-label="Quick"
+          className="no-print fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        >
+          <ul className="grid grid-cols-5">
+            {MOBILE_TABS.map((item) => {
+              const active = isActive(pathname, item.href);
+              const isLog = item.href === "/log/";
+              return (
+                <li key={item.href} className="flex justify-center">
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground",
+                      active && "text-primary",
+                    )}
+                  >
+                    {isLog ? (
+                      <span className="-mt-5 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background">
+                        <Plus className="size-6" />
+                      </span>
+                    ) : (
+                      <item.icon className="size-5" />
+                    )}
+                    <span>{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </div>
+    </div>
+  );
+}

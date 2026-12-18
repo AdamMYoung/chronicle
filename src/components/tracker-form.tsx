@@ -1,0 +1,268 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useLiveQuery } from "dexie-react-hooks";
+import { AlertTriangle, ExternalLink, Info, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { db, deleteEntry, isLive, saveEntry, type Entry, type FieldValue } from "@/lib/db";
+import type { Field, Tracker } from "@/lib/trackers";
+import { toLocalInput } from "@/lib/format";
+import { scheduleAutoSync } from "@/lib/sync/google-drive";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { BristolPicker, MultiSelect, NumberField, ScalePicker, SingleSelect, SymptomPicker } from "./fields";
+import { References } from "./references";
+
+type Values = Record<string, FieldValue>;
+
+function useRecentSymptoms() {
+  return (
+    useLiveQuery(async () => {
+      const rows = await db.entries.where("type").equals("symptom").filter(isLive).reverse().limit(200).toArray();
+      const counts = new Map<string, number>();
+      for (const r of rows) for (const s of (r.values.symptoms as string[]) ?? []) counts.set(s, (counts.get(s) ?? 0) + 1);
+      return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => s);
+    }, []) ?? []
+  );
+}
+
+function FieldInput({ field, value, onChange, recent }: { field: Field; value: FieldValue; onChange: (v: FieldValue) => void; recent: string[] }) {
+  switch (field.type) {
+    case "scale":
+      return (
+        <ScalePicker
+          value={typeof value === "number" ? value : undefined}
+          onChange={onChange}
+          min={field.min}
+          max={field.max}
+          lowLabel={field.lowLabel}
+          highLabel={field.highLabel}
+        />
+      );
+    case "single":
+      return <SingleSelect options={field.options} value={value as string | undefined} onChange={onChange} />;
+    case "multi":
+      return <MultiSelect options={field.options} value={(value as string[]) ?? []} onChange={onChange} allowCustom={field.allowCustom} />;
+    case "symptoms":
+      return <SymptomPicker value={(value as string[]) ?? []} onChange={onChange} recent={recent} />;
+    case "bristol":
+      return <BristolPicker value={value as number | undefined} onChange={onChange} />;
+    case "number":
+      return (
+        <NumberField
+          id={field.id}
+          value={value as number | undefined}
+          onChange={onChange}
+          unit={field.unit}
+          min={field.min}
+          max={field.max}
+          step={field.step}
+          presets={field.presets}
+        />
+      );
+    case "boolean":
+      return (
+        <SingleSelect
+          options={[
+            { value: "no", label: "No" },
+            { value: "yes", label: "Yes" },
+          ]}
+          value={value === true ? "yes" : value === false ? "no" : undefined}
+          onChange={(v) => onChange(v === undefined ? undefined : v === "yes")}
+        />
+      );
+    case "time":
+      return <Input id={field.id} type="time" className="h-11 max-w-40 text-base" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || undefined)} />;
+    case "date":
+      return <Input id={field.id} type="date" className="h-11 max-w-48 text-base" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || undefined)} />;
+    case "text":
+      return <Input id={field.id} className="h-11 text-base" placeholder={field.placeholder} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
+    case "textarea":
+      return <Textarea id={field.id} className="min-h-20 text-base" placeholder={field.placeholder} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
+  }
+}
+
+function isEmpty(v: FieldValue) {
+  return v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+}
+
+function visible(field: Field, values: Values) {
+  if (!field.showIf) return true;
+  const v = values[field.showIf.field];
+  if (Array.isArray(v)) return v.some((x) => field.showIf!.in.includes(x));
+  return typeof v === "string" && field.showIf.in.includes(v);
+}
+
+/** Context-specific safety prompts. These signpost to NHS guidance; they never diagnose. */
+function SafetyNotes({ tracker, values }: { tracker: Tracker; values: Values }) {
+  const notes: { title: string; body: string; href: string; link: string }[] = [];
+  if (tracker.id === "bowel" && values.blood && values.blood !== "none") {
+    notes.push({
+      title: "Blood in your poo should be checked",
+      body: "Please mention this to a GP. The NHS page explains when to see a GP and when to get urgent help.",
+      href: "https://www.nhs.uk/symptoms/bleeding-from-the-bottom-rectal-bleeding/",
+      link: "NHS: bleeding from the bottom",
+    });
+  }
+  const syms = (values.symptoms as string[]) ?? [];
+  if (tracker.id === "symptom" && (syms.includes("chest-pain") || syms.includes("fainting"))) {
+    notes.push({
+      title: "Sudden chest pain or collapse is an emergency",
+      body: "If this is happening now and is severe or sudden, call 999. Otherwise, NHS 111 can tell you where to go.",
+      href: "https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-call-999/",
+      link: "NHS: when to call 999",
+    });
+  }
+  if (!notes.length) return null;
+  return (
+    <div className="grid gap-3">
+      {notes.map((n) => (
+        <Alert key={n.title} variant="destructive">
+          <AlertTriangle />
+          <AlertTitle>{n.title}</AlertTitle>
+          <AlertDescription>
+            {n.body}{" "}
+            <a href={n.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium underline">
+              {n.link} <ExternalLink className="size-3" />
+            </a>
+          </AlertDescription>
+        </Alert>
+      ))}
+    </div>
+  );
+}
+
+function StandingSummary({ values }: { values: Values }) {
+  const lying = values.lying as number | undefined;
+  const standing = ["stand1", "stand3", "stand5", "stand10"].map((k) => values[k]).filter((v): v is number => typeof v === "number");
+  if (!lying || !standing.length) return null;
+  const peak = Math.max(...standing);
+  return (
+    <Alert>
+      <Info />
+      <AlertTitle>
+        Biggest rise after standing: {peak - lying > 0 ? "+" : ""}
+        {peak - lying} bpm (peak {peak} bpm)
+      </AlertTitle>
+      <AlertDescription>
+        Share these readings with your GP rather than reading too much into one test. They&apos;ll look at them alongside your
+        symptoms. If you feel faint, sit or lie down straight away.
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+export function TrackerForm({ tracker, entry }: { tracker: Tracker; entry?: Entry }) {
+  const router = useRouter();
+  const [values, setValues] = useState<Values>(entry?.values ?? {});
+  const [at, setAt] = useState(() => toLocalInput(entry?.at ?? new Date().toISOString()));
+  const [note, setNote] = useState(entry?.note ?? "");
+  const [saving, setSaving] = useState(false);
+  const recent = useRecentSymptoms();
+
+  const missing = useMemo(
+    () => tracker.fields.filter((f) => f.required && visible(f, values) && isEmpty(values[f.id])).map((f) => f.label),
+    [tracker, values],
+  );
+
+  const set = (id: string, v: FieldValue) => setValues((prev) => ({ ...prev, [id]: v }));
+
+  async function save(another = false) {
+    if (missing.length) {
+      toast.error(`Please fill in: ${missing.join(", ")}`);
+      return;
+    }
+    setSaving(true);
+    try {
+      const clean: Values = {};
+      for (const f of tracker.fields) if (visible(f, values) && !isEmpty(values[f.id])) clean[f.id] = values[f.id];
+      await saveEntry({ id: entry?.id, type: tracker.id, at: new Date(at).toISOString(), values: clean, note });
+      scheduleAutoSync();
+      toast.success(entry ? "Entry updated" : `${tracker.short} logged`);
+      if (another) {
+        setValues({});
+        setNote("");
+        setAt(toLocalInput(new Date().toISOString()));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        router.push(entry ? "/history/" : "/");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      className="grid gap-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <div className="grid gap-2">
+        <Label htmlFor="at" className="text-base">
+          When
+        </Label>
+        <Input id="at" type="datetime-local" className="h-11 max-w-64 text-base" value={at} onChange={(e) => setAt(e.target.value)} />
+      </div>
+
+      {tracker.fields.map((field) =>
+        visible(field, values) ? (
+          <fieldset key={field.id} className="grid gap-2">
+            <legend className="mb-2 text-base font-medium">
+              {field.label}
+              {field.required && <span className="text-destructive"> *</span>}
+            </legend>
+            {field.help && <p className="-mt-1 mb-1 text-sm text-muted-foreground">{field.help}</p>}
+            <FieldInput field={field} value={values[field.id]} onChange={(v) => set(field.id, v)} recent={recent} />
+          </fieldset>
+        ) : null,
+      )}
+
+      <div className="grid gap-2">
+        <Label htmlFor="note" className="text-base">
+          Notes
+        </Label>
+        <Textarea id="note" className="min-h-20 text-base" placeholder="Anything else worth remembering" value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
+
+      <SafetyNotes tracker={tracker} values={values} />
+      {tracker.id === "standing" && <StandingSummary values={values} />}
+
+      <div className="sticky bottom-20 z-10 -mx-4 flex flex-wrap gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur lg:bottom-0">
+        <Button type="submit" size="lg" className="h-11 flex-1 px-6 text-base sm:flex-none" disabled={saving}>
+          {entry ? "Save changes" : "Save"}
+        </Button>
+        {!entry && (
+          <Button type="button" size="lg" variant="outline" className="h-11 px-4 text-base" disabled={saving} onClick={() => save(true)}>
+            Save & add another
+          </Button>
+        )}
+        {entry && (
+          <Button
+            type="button"
+            size="lg"
+            variant="destructive"
+            className="ml-auto h-11"
+            onClick={async () => {
+              if (!confirm("Delete this entry?")) return;
+              await deleteEntry(entry.id);
+              scheduleAutoSync();
+              toast.success("Entry deleted");
+              router.push("/history/");
+            }}
+          >
+            <Trash2 /> Delete
+          </Button>
+        )}
+      </div>
+
+      <References tracker={tracker} />
+    </form>
+  );
+}
