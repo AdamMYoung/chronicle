@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader, TrackerIcon } from "@/components/tracker-ui";
+import { ConfirmButton } from "@/components/confirm-button";
 
 function when(ts: number | null) {
   return ts ? new Date(ts).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "never";
@@ -136,19 +137,20 @@ function GoogleDrive() {
             <Button variant="outline" disabled={!!busy} onClick={() => run("disc", async () => { await disconnectDrive(); toast.success("Disconnected. Your Drive copy is still there."); })}>
               Disconnect
             </Button>
-            <Button
-              variant="destructive"
+            <ConfirmButton
               disabled={!!busy}
-              onClick={() =>
+              title="Delete your Google Drive copy?"
+              description="This removes Chronicle's file from your Google Drive and disconnects it. Your diary on this device is kept."
+              confirmLabel="Delete Drive copy"
+              onConfirm={() =>
                 run("del", async () => {
-                  if (!confirm("Delete Chronicle's copy from your Google Drive? Data on this device is kept.")) return;
                   await deleteCloudCopy();
                   toast.success("Deleted from Google Drive");
                 })
               }
             >
               <Trash2 /> Delete Drive copy
-            </Button>
+            </ConfirmButton>
           </div>
         </>
       ) : (
@@ -298,17 +300,17 @@ export default function SettingsPage() {
             <CardDescription>Removes all entries and settings from this browser. Backups and your Google Drive copy are not touched.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button
-              variant="destructive"
-              onClick={async () => {
-                if (!confirm("Delete all Chronicle data from this device? This can't be undone.")) return;
-                if (!confirm("Are you sure? Make a backup first if you might want it.")) return;
+            <ConfirmButton
+              title="Delete everything on this device?"
+              description="All your entries and settings will be removed from this browser. This can't be undone, so save a backup first if you might want it."
+              confirmLabel="Delete everything"
+              onConfirm={async () => {
                 await wipeAllData();
                 toast.success("All data on this device deleted");
               }}
             >
               <Trash2 /> Delete all data
-            </Button>
+            </ConfirmButton>
           </CardContent>
         </Card>
       </div>

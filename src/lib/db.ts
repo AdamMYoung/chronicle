@@ -83,6 +83,11 @@ export async function deleteEntry(id: string) {
   await db.entries.update(id, { deletedAt: now, updatedAt: now, values: {}, note: undefined });
 }
 
+/** Put a deleted entry back, as it was. Newer than the deletion, so sync keeps it. */
+export async function restoreEntry(entry: Entry) {
+  await db.entries.put({ ...entry, deletedAt: undefined, updatedAt: Date.now() });
+}
+
 export async function getMeta<T>(key: string, fallback: T): Promise<T> {
   const row = await db.meta.get(key);
   return (row?.value as T) ?? fallback;

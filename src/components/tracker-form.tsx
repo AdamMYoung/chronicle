@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AlertTriangle, ExternalLink, Info, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { db, deleteEntry, isLive, saveEntry, type Entry, type FieldValue } from "@/lib/db";
+import { db, deleteEntry, isLive, restoreEntry, saveEntry, type Entry, type FieldValue } from "@/lib/db";
 import type { Field, Tracker } from "@/lib/trackers";
 import { toLocalInput } from "@/lib/format";
 import { scheduleAutoSync } from "@/lib/sync/google-drive";
@@ -274,10 +274,22 @@ export function TrackerForm({ tracker, entry }: { tracker: Tracker; entry?: Entr
             variant="destructive"
             className="ml-auto h-11"
             onClick={async () => {
-              if (!confirm("Delete this entry?")) return;
+              // No "are you sure?" pop-up: Safari can block those. Delete
+              // straight away and offer Undo instead.
+              const before = { ...entry };
               await deleteEntry(entry.id);
               scheduleAutoSync();
-              toast.success("Entry deleted");
+              toast.success("Entry deleted", {
+                duration: 8000,
+                action: {
+                  label: "Undo",
+                  onClick: async () => {
+                    await restoreEntry(before);
+                    scheduleAutoSync();
+                    toast.success("Entry restored");
+                  },
+                },
+              });
               router.push("/history/");
             }}
           >
