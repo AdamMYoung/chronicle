@@ -10,6 +10,7 @@ import { shiftDay } from "./format";
 import { TRACKER_MAP, fieldOptionLabel } from "./trackers";
 import { symptomLabel } from "./symptoms";
 import { sideOf } from "./body-map";
+import { drinkTotals } from "./drinks";
 
 export function daysBetween(from: string, to: string) {
   const out: string[] = [];
@@ -241,6 +242,15 @@ function exposures(entries: Entry[]): Map<string, { label: string; days: Set<str
     if (e.type === "period" && ["light", "medium", "heavy", "flooding"].includes(String(v.flow))) add("period", "being on your period", e.day);
     if (e.type === "mood" && (num(v.stress) ?? 0) >= 7) add("stress", "high stress (7+/10)", e.day);
     if (e.type === "energy" && v.activity === "busy") add("busy", "a busy / pushed-through day", e.day);
+  }
+  // Drinks are judged per day, using every drink logged that day.
+  const drinkDays = new Map<string, Entry[]>();
+  for (const e of entries) if (e.type === "drink") drinkDays.set(e.day, [...(drinkDays.get(e.day) ?? []), e]);
+  for (const [day, list] of drinkDays) {
+    const t = drinkTotals(list);
+    if (t.caffeinated >= 3) add("caffeine", "3 or more caffeinated drinks", day);
+    if (t.total > 0 && t.total < 1000) add("low-fluid", "less than 1 litre to drink", day);
+    if (t.alcohol > 0) add("alcohol", "drinking alcohol", day);
   }
   return map;
 }

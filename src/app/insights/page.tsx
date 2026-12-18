@@ -20,7 +20,8 @@ import { dayLabel } from "@/lib/format";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { BristolChart, DailyLineChart, HeadacheMonthChart } from "@/components/charts";
+import { BristolChart, DailyLineChart, DrinksChart, HeadacheMonthChart } from "@/components/charts";
+import { dailyDrinks, formatMl } from "@/lib/drinks";
 import { RegionHeatMap } from "@/components/region-map";
 import { BODY_MAP, HEAD_MAP } from "@/lib/body-map";
 import { RangePicker, useRange } from "@/components/range-picker";
@@ -58,6 +59,7 @@ export default function InsightsPage() {
       pain: locationCounts(list, "pain"),
       head: locationCounts(list, "headache"),
       sides: headacheSides(list),
+      drinks: dailyDrinks(list, range.from, range.to),
     };
   }, [entries, all, range]);
 
@@ -160,6 +162,30 @@ export default function InsightsPage() {
               </Section>
             )}
           </div>
+        )}
+
+        {data.drinks.loggedDays > 0 && (
+          <Section title="Drinks" description={`Averages over the ${data.drinks.loggedDays} days you logged drinks.`}>
+            <dl className="mb-4 grid grid-cols-3 items-end gap-3 text-sm">
+              <div>
+                <dt className="text-muted-foreground">Total a day</dt>
+                <dd className="text-2xl font-semibold">{formatMl(Math.round(data.drinks.avgTotal ?? 0))}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Water a day</dt>
+                <dd className="text-2xl font-semibold">{formatMl(Math.round(data.drinks.avgWater ?? 0))}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Caffeine drinks a day</dt>
+                <dd className="text-2xl font-semibold">{data.drinks.avgCaffeinated ?? 0}</dd>
+              </div>
+            </dl>
+            <DrinksChart data={data.drinks.days} />
+            <p className="mt-3 text-sm text-muted-foreground">
+              NICE advice for IBS is at least 8 cups of fluid a day, mostly drinks without caffeine, and no more than 3 cups of tea or coffee. Your own doctor
+              may advise something different.
+            </p>
+          </Section>
         )}
 
         <Section title="What tends to come before a bad day?" description="How often something was followed (same day or next day) by the outcome you pick, compared with your other logged days.">

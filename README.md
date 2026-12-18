@@ -37,12 +37,13 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 
 ## Features
 
-**13 diaries**, each with a short note on why doctors ask for it and how long to keep it.
+**14 diaries**, each with a short note on why doctors ask for it and how long to keep it.
 
 | Diary | What it records | Based on |
 | --- | --- | --- |
 | Symptoms | What, how bad (0–10), how long, triggers, impact on your day | |
 | Food & drink | Meals, common triggers (gluten, dairy, caffeine…), how you felt after | NHS IBS advice, NICE CG61 |
+| Drinks | Water, coffee, tea and other drinks, with one-tap buttons and daily totals | NICE CG61, NHS PoTS |
 | Bowel | Bristol Stool Scale type, urgency, blood, mucus, pain | NICE CG61 |
 | Headache | Head map, severity, duration, other symptoms, painkillers, triggers, period link | NICE CG150 |
 | Pain | Body map, severity, type of pain, swelling, what helped | NICE NG193 |
@@ -55,7 +56,7 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 | Mood & stress | Mood, stress, anxiety | |
 | Appointments & tests | Who you saw, what was decided, tests, follow-up date | |
 
-**Quick logging.** Medicines and drinks you've logged before can be logged again in one tap, from the Today page or the diary itself, with an Undo. Other diaries offer "start from a recent entry" to fill in the form with what you usually log (meals, headache pattern, sleep times), and every form has time shortcuts (now, 30 minutes ago, yesterday).
+**Quick logging.** Water, coffee and tea are one tap on the Today page, with today's totals. Medicines and other drinks you've logged before can be logged again in one tap too, with an Undo. Other diaries offer "start from a recent entry" to fill in the form with what you usually log (meals, headache pattern, sleep times), and every form has time shortcuts (now, 30 minutes ago, yesterday).
 
 **Body map and head map.** Tap where it hurts on a front and back body, or on a face and the back of the head. Left and right are recorded, so one-sided headaches and pain patterns show clearly. Insights and the GP report turn them into heat maps.
 

@@ -136,3 +136,19 @@ export function HeadacheMonthChart({ data }: { data: MonthHeadache[] }) {
     </div>
   );
 }
+
+export function DrinksChart({ data }: { data: { label: string; total?: number }[] }) {
+  return (
+    <div className="h-56 w-full">
+      <ResponsiveContainer>
+        <BarChart data={data} margin={{ top: 8, right: 8, left: -4, bottom: 0 }} barCategoryGap={2}>
+          {grid}
+          <XAxis dataKey="label" {...axis} minTickGap={24} />
+          <YAxis {...axis} allowDecimals={false} unit=" ml" width={64} />
+          <Tooltip {...tooltipStyle} cursor={{ fill: "var(--muted)" }} formatter={(v) => [`${v} ml`, "Total drinks"]} />
+          <Bar dataKey="total" name="Total drinks" fill="var(--primary)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

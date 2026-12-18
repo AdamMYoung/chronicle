@@ -20,6 +20,7 @@ import {
   Pill,
   Smile,
   Soup,
+  GlassWater,
   Stethoscope,
   Toilet,
   Zap,
@@ -69,6 +70,7 @@ export type Reference = { label: string; url: string; source: "NHS" | "NICE" };
 export type TrackerId =
   | "symptom"
   | "food"
+  | "drink"
   | "bowel"
   | "headache"
   | "pain"
@@ -264,6 +266,53 @@ export const TRACKERS: Tracker[] = [
         source: "NHS",
       },
       { label: "NICE CG61: IBS in adults", url: "https://www.nice.org.uk/guidance/cg61", source: "NICE" },
+    ],
+  },
+  {
+    id: "drink",
+    name: "Drinks",
+    short: "Drinks",
+    description: "Water, coffee, tea and other drinks. Quick to log, one tap once you've logged one.",
+    why: "How much you drink, and how much caffeine and alcohol, affects bladder symptoms, constipation, headaches and PoTS. NICE advice for IBS is at least 8 cups of fluid a day, mostly water or other drinks without caffeine, and no more than 3 cups of tea or coffee. The NHS says not drinking enough can make PoTS worse.",
+    icon: GlassWater,
+    color: "chart-3",
+    fields: [
+      {
+        id: "type",
+        label: "What did you drink?",
+        type: "single",
+        required: true,
+        options: [
+          { value: "water", label: "Water" },
+          { value: "coffee", label: "Coffee" },
+          { value: "tea", label: "Tea" },
+          { value: "decaf", label: "Decaf tea or coffee" },
+          { value: "herbal", label: "Herbal tea" },
+          { value: "squash", label: "Squash or juice" },
+          { value: "fizzy", label: "Fizzy drink" },
+          { value: "energy", label: "Energy drink" },
+          { value: "milk", label: "Milk or milky drink" },
+          { value: "alcohol", label: "Alcohol" },
+          { value: "other", label: "Other" },
+        ],
+      },
+      {
+        id: "amount",
+        label: "How much?",
+        help: "Roughly is fine: a glass is about 250ml, a mug about 300ml, a can 330ml.",
+        type: "number",
+        unit: "ml",
+        min: 0,
+        max: 3000,
+        step: 10,
+        presets: [150, 250, 300, 330, 500],
+      },
+    ],
+    summary: ["type", "amount"],
+    repeat: { fields: ["type", "amount"], label: ["type", "amount"], oneTap: true },
+    references: [
+      { label: "NICE CG61: IBS in adults (diet and fluids)", url: "https://www.nice.org.uk/guidance/cg61", source: "NICE" },
+      { label: "NHS: PoTS", url: "https://www.nhs.uk/conditions/postural-tachycardia-syndrome/", source: "NHS" },
     ],
   },
   {

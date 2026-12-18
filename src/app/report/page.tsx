@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { RangePicker, useRange } from "@/components/range-picker";
 import { PageHeader } from "@/components/tracker-ui";
 import { RegionHeatMap } from "@/components/region-map";
+import { dailyDrinks, formatMl } from "@/lib/drinks";
 import { BODY_MAP, HEAD_MAP } from "@/lib/body-map";
 
 function H2({ children }: { children: React.ReactNode }) {
@@ -88,6 +89,7 @@ export default function ReportPage() {
       painAt: locationCounts(list, "pain"),
       headAt: locationCounts(list, "headache"),
       sides: headacheSides(list),
+      drinks: dailyDrinks(list, range.from, range.to),
       bowel: bristolDistribution(list),
       period: periodSummary(list),
       meds: medicationSummary(list),
@@ -96,7 +98,7 @@ export default function ReportPage() {
       energy: avgOf(list, "energy", "energy"),
       crashes: list.filter((e) => e.type === "energy" && ["moderate", "severe"].includes(String(e.values.crash))).length,
     };
-  }, [entries]);
+  }, [entries, range.from, range.to]);
 
   if (entries === undefined) return null;
 
@@ -272,6 +274,18 @@ export default function ReportPage() {
                 <Stat label="Worst pain" value={`${r.period.maxPain ?? "–"}/10`} />
               </div>
               {r.period.starts.length > 0 && <p className="mt-2 text-sm">Period start dates: {r.period.starts.map(dayLabel).join(", ")}</p>}
+            </>
+          )}
+
+          {r.drinks.loggedDays > 0 && (
+            <>
+              <H2>Drinks</H2>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Stat label="Days with drinks logged" value={r.drinks.loggedDays} />
+                <Stat label="Average total a day" value={formatMl(Math.round(r.drinks.avgTotal ?? 0))} />
+                <Stat label="Average water a day" value={formatMl(Math.round(r.drinks.avgWater ?? 0))} />
+                <Stat label="Tea, coffee or energy drinks a day" value={r.drinks.avgCaffeinated ?? 0} />
+              </div>
             </>
           )}
 

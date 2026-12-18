@@ -56,7 +56,7 @@ export const CONDITIONS: Condition[] = [
     summary:
       "A common, long-term condition affecting the gut. Symptoms like tummy pain, bloating, diarrhoea and constipation tend to come and go in flare-ups. There's no single test for IBS. It's usually diagnosed from your symptoms once other conditions have been ruled out.",
     symptoms: ["abdominal-pain", "bloating", "diarrhoea", "constipation", "bowel-urgency", "wind", "mucus-in-poo", "fatigue", "nausea"],
-    trackers: ["food", "bowel", "symptom"],
+    trackers: ["food", "drink", "bowel", "symptom"],
     record: [
       "When tummy pain happens and whether it eases after a poo",
       "How often you go and the Bristol stool type each time",
@@ -312,7 +312,7 @@ export const CONDITIONS: Condition[] = [
     summary:
       "A moderate or severe headache, often throbbing on one side of the head, that can come with nausea and sensitivity to light or sound. Some people get an aura first, such as flashing lights. Migraines can be linked to periods.",
     symptoms: ["migraine", "headache", "nausea", "vomiting", "light-sensitivity", "sound-sensitivity", "vision-problems", "dizziness"],
-    trackers: ["headache", "period", "sleep"],
+    trackers: ["headache", "drink", "period", "sleep"],
     record: [
       "Every headache for at least 8 weeks: how often, how long, how bad",
       "Other symptoms before, during and after",
@@ -351,7 +351,7 @@ export const CONDITIONS: Condition[] = [
     summary:
       "Your heart rate increases a lot after getting up from sitting or lying down, often making you feel dizzy or light-headed. Symptoms tend to improve when you sit or lie down again.",
     symptoms: ["fast-heart-standing", "dizziness", "palpitations", "fainting", "fatigue", "brain-fog", "nausea", "breathlessness", "chest-pain"],
-    trackers: ["standing", "symptom", "energy"],
+    trackers: ["standing", "drink", "symptom", "energy"],
     record: ["Heart rate lying down and at intervals after standing", "Symptoms when upright and whether lying down helps", "Situations that make it worse (heat, long standing, after meals)"],
     tests: ["Heart rate and blood pressure lying and standing (active stand test)", "ECG and other heart tests", "Tilt table test"],
     ask: ["Could you do a lying and standing heart rate test?", "Could I be referred to a specialist?"],
@@ -539,7 +539,7 @@ export const CONDITIONS: Condition[] = [
     category: "Bladder",
     summary: "A long-term condition that causes pelvic pain and problems peeing, such as needing to go often and urgently. Tests often show no infection.",
     symptoms: ["bladder-pain", "frequent-urination", "bladder-urgency", "pelvic-pain", "pain-during-sex"],
-    trackers: ["bladder", "pain", "food"],
+    trackers: ["bladder", "drink", "pain", "food"],
     record: ["A 3-day bladder diary: drinks, toilet trips, volumes and urgency", "Pain levels and whether peeing relieves them", "Foods and drinks that seem to make it worse"],
     tests: ["Urine tests to rule out infection", "Cystoscopy (a camera into the bladder)"],
     ask: ["My urine tests keep coming back clear. What else could it be?", "Can I be referred to a urologist?"],
@@ -552,7 +552,7 @@ export const CONDITIONS: Condition[] = [
     category: "Bladder",
     summary: "Unintentionally passing urine. It's common, and the main types are stress incontinence (leaks when coughing, sneezing or exercising) and urge incontinence (a sudden, strong need to go).",
     symptoms: ["leaking", "bladder-urgency", "frequent-urination"],
-    trackers: ["bladder"],
+    trackers: ["bladder", "drink"],
     record: ["A bladder diary for at least 3 days: drinks, wees, urgency and leaks", "What you were doing when you leaked"],
     tests: ["A bladder diary", "Urine test", "Pelvic examination"],
     ask: ["Could I be referred to a pelvic health physiotherapist?"],

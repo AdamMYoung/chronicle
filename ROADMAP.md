@@ -16,13 +16,14 @@ This plan comes from research into what UK doctors ask people with chronic illne
 
 ## Done (v0.1)
 
-- 13 diaries defined as data, with a short explanation for each and NHS/NICE sources
+- 14 diaries defined as data, with a short explanation for each and NHS/NICE sources
 - Today, history, calendar, insights and a printable GP report (PDF/CSV)
 - Pattern comparison ("what comes before a bad day")
 - 33 condition pages and 5 guides, every page linked to the NHS
 - Local storage, encrypted backup files (iCloud Drive and others), Google Drive sync
 - Installable, works offline, dark mode, large touch targets
 - Body map for pain and head map for headaches, with heat maps in insights and the GP report
+- A simple drinks diary with one-tap water, coffee and tea and daily totals
 - One-tap logging for medicines and drinks, "start from a recent entry" on other diaries, and time shortcuts
 
 ## Next
