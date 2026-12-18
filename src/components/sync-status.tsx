@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { CloudCheck, HardDrive, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { useMeta } from "@/hooks/use-data";
+import { useMeta, usePendingChanges } from "@/hooks/use-data";
+import { useDriveAccess } from "@/hooks/use-drive";
+import { changesLabel } from "./drive-sync";
 import { syncNow } from "@/lib/sync/google-drive";
 import { Button } from "@/components/ui/button";
 
@@ -21,6 +23,8 @@ export function SyncStatus() {
   const [connected] = useMeta("driveConnected", false);
   const [last] = useMeta<number | null>("driveLastSync", null);
   const [busy, setBusy] = useState(false);
+  const pending = usePendingChanges() ?? 0;
+  const hasAccess = useDriveAccess();
 
   if (!connected) {
     return (
@@ -36,7 +40,12 @@ export function SyncStatus() {
   return (
     <div className="flex items-center gap-2 rounded-lg border p-2 pl-3 text-xs text-muted-foreground">
       <CloudCheck className="size-4 shrink-0 text-primary" />
-      <span className="flex-1">Google Drive{last ? ` · ${ago(last)}` : ""}</span>
+      <span className="flex-1">
+        <span className="block">Google Drive{last ? ` · ${ago(last)}` : ""}</span>
+        <span className={pending > 0 ? "block font-medium text-foreground" : "block"}>
+          {pending > 0 ? `${changesLabel(pending)} not synced yet` : hasAccess ? "Syncing as you go" : "Up to date on this device"}
+        </span>
+      </span>
       <Button
         size="icon-sm"
         variant="ghost"

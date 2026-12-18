@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Cloud, CloudOff, Download, KeyRound, Loader2, RefreshCw, ShieldCheck, Smartphone, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { useEntryCount, useMeta, usePersistentState } from "@/hooks/use-data";
+import { useEntryCount, useMeta, usePendingChanges, usePersistentState } from "@/hooks/use-data";
+import { useDriveAccess } from "@/hooks/use-drive";
+import { changesLabel } from "@/components/drive-sync";
 import { TRACKERS } from "@/lib/trackers";
 import { wipeAllData } from "@/lib/db";
 import { createBackupFile, restoreBackupFile, shareOrDownload } from "@/lib/sync/backup-file";
@@ -88,6 +90,8 @@ function Passphrase() {
 function GoogleDrive() {
   const [connected] = useMeta("driveConnected", false);
   const [last] = useMeta<number | null>("driveLastSync", null);
+  const pending = usePendingChanges() ?? 0;
+  const hasAccess = useDriveAccess();
   const { busy, run } = useBusy();
   const report = (r: { added: number; updated: number }) =>
     toast.success(r.added + r.updated ? `Synced – ${r.added} added, ${r.updated} updated from Drive` : "Synced with Google Drive");
@@ -107,7 +111,15 @@ function GoogleDrive() {
         </Alert>
       ) : connected ? (
         <>
-          <p className="text-sm">Last synced: {when(last)}</p>
+          <p className="text-sm">
+            Last synced: {when(last)}
+            {pending > 0 ? ` · ${changesLabel(pending)} not synced yet` : ""}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {hasAccess
+              ? "Changes are being saved to Drive as you go."
+              : "Google only lets Chronicle sync for about an hour after you tap Sync. When you next open the app, tap Sync once to carry on."}
+          </p>
           <div className="flex flex-wrap gap-2">
             <Button disabled={!!busy} onClick={() => run("sync", async () => { report(await syncNow()); })}>
               {busy === "sync" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Sync now

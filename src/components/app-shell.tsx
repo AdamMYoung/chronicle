@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { NAV_LEARN, NAV_MAIN, NAV_SETTINGS, isActive, type NavItem } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 import { SyncStatus } from "./sync-status";
+import { DriveSyncBanner } from "./drive-sync";
 
 function Brand() {
   return (
@@ -103,7 +104,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <ThemeToggle />
         </div>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 sm:px-6 lg:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 sm:px-6 lg:px-8">
+          <DriveSyncBanner />
+          {children}
+        </main>
 
         <footer className="no-print mx-auto w-full max-w-5xl px-4 pt-10 pb-28 text-xs text-muted-foreground sm:px-6 lg:px-8 lg:pb-8">
           <div className="flex flex-wrap gap-x-4 gap-y-2 border-t pt-4">

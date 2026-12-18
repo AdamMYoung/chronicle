@@ -50,3 +50,11 @@ export function usePersistentState<T>(key: string, fallback: T): [T, (v: T) => v
     },
   ];
 }
+
+/** Entries changed on this device since the last successful Google Drive sync. */
+export function usePendingChanges() {
+  return useLiveQuery(async () => {
+    const last = ((await db.meta.get("driveLastSync"))?.value as number | undefined) ?? 0;
+    return db.entries.where("updatedAt").above(last).count();
+  }, []);
+}

@@ -45,20 +45,49 @@ declare global {
 }
 
 let token: { value: string; expires: number } | null = null;
+const tokenListeners = new Set<() => void>();
+
+function setToken(next: typeof token) {
+  token = next;
+  for (const l of tokenListeners) l();
+}
+
+/** Subscribe to the token being gained or dropped (for useSyncExternalStore). */
+export function subscribeToken(listener: () => void) {
+  tokenListeners.add(listener);
+  return () => tokenListeners.delete(listener);
+}
 
 export const driveConfigured = () => GOOGLE_CLIENT_ID.length > 0;
 export const hasValidToken = () => !!token && token.expires > Date.now() + 30_000;
+/** When the current token stops being usable, or 0 if there isn't one. */
+export const tokenExpiresAt = () => (token ? token.expires - 30_000 : 0);
+
+let gisLoading: Promise<GoogleOAuth> | null = null;
+
+/**
+ * Load Google's sign-in script ahead of time. Browsers only allow the sign-in
+ * popup straight after a tap, so the script must already be there by then.
+ */
+export function preloadGis() {
+  if (driveConfigured()) loadGis().catch(() => {});
+}
 
 function loadGis(): Promise<GoogleOAuth> {
+  if (gisLoading) return gisLoading;
   if (window.google?.accounts?.oauth2) return Promise.resolve(window.google);
-  return new Promise((resolve, reject) => {
+  gisLoading = new Promise<GoogleOAuth>((resolve, reject) => {
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client";
     s.async = true;
     s.onload = () => (window.google ? resolve(window.google) : reject(new Error("Google sign-in failed to load")));
     s.onerror = () => reject(new Error("Couldn't reach Google. Check your connection."));
     document.head.appendChild(s);
-  });
+  }).catch((e) => {
+    gisLoading = null;
+    throw e;
+  }) as Promise<GoogleOAuth>;
+  return gisLoading;
 }
 
 /** Must be called from a user gesture the first time (opens Google's popup). */
@@ -79,7 +108,7 @@ export async function authorise(prompt: "" | "consent" = ""): Promise<string> {
             new Error("Chronicle needs permission to use its own app folder in your Google Drive. Connect again and leave that box ticked."),
           );
         }
-        token = { value: r.access_token, expires: Date.now() + (r.expires_in ?? 3600) * 1000 };
+        setToken({ value: r.access_token, expires: Date.now() + (r.expires_in ?? 3600) * 1000 });
         resolve(r.access_token);
       },
       error_callback: (e) => reject(new Error(e.message ?? e.type)),
@@ -96,7 +125,7 @@ async function api(path: string, init: RequestInit = {}, upload = false) {
     headers: { Authorization: `Bearer ${token!.value}`, ...(init.headers ?? {}) },
   });
   if (res.status === 401) {
-    token = null;
+    setToken(null);
     throw new Error("Google Drive access expired. Tap sync to reconnect.");
   }
   if (!res.ok) throw new Error(await driveErrorMessage(res));
@@ -122,7 +151,7 @@ async function driveErrorMessage(res: Response): Promise<string> {
       return "Google Drive sync isn't switched on for this site yet (the Drive API is disabled in its Google project). Please try again later.";
     }
     if (/insufficient|scope/i.test(reason) || /insufficient|scope/i.test(message)) {
-      token = null;
+      setToken(null);
       return "Chronicle doesn't have permission to use its app folder in your Drive. Connect again and leave that box ticked.";
     }
     if (/rateLimit|userRateLimit/i.test(reason)) return "Google Drive is busy. Please wait a minute and try again.";
@@ -158,6 +187,8 @@ async function upload(fileId: string | null, body: string) {
 
 /** Pull the cloud copy, merge it locally, then push the merged result back. */
 export async function syncWithDrive(): Promise<MergeResult> {
+  // Anything saved after this moment counts as not yet synced.
+  const startedAt = Date.now();
   const passphrase = (await getMeta<string>("syncPassphrase", "")) || undefined;
   const fileId = await findFile();
   let result: MergeResult = { added: 0, updated: 0, unchanged: 0 };
@@ -169,7 +200,7 @@ export async function syncWithDrive(): Promise<MergeResult> {
   const snap = await buildSnapshot();
   await upload(fileId, await serialise(snap, passphrase));
   await setMeta("driveConnected", true);
-  await setMeta("driveLastSync", Date.now());
+  await setMeta("driveLastSync", startedAt);
   return result;
 }
 
@@ -180,7 +211,7 @@ export async function connectDrive(): Promise<MergeResult> {
 
 export async function syncNow(): Promise<MergeResult> {
   await authorise("");
-  return syncWithDrive();
+  return (await syncOnce()) as MergeResult;
 }
 
 /** Remove the copy stored in the user's Drive and disconnect. */
@@ -193,20 +224,46 @@ export async function deleteCloudCopy() {
 
 export async function disconnectDrive() {
   if (token && window.google) window.google.accounts.oauth2.revoke(token.value);
-  token = null;
+  setToken(null);
   await setMeta("driveConnected", false);
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
+let running: Promise<unknown> | null = null;
+
+/** Run one sync at a time; a request while one is running waits for it. */
+function syncOnce() {
+  running ??= syncWithDrive().finally(() => {
+    running = null;
+  });
+  return running;
+}
+
 /** After local changes, quietly push to Drive if we already hold a valid token. */
 export function scheduleAutoSync() {
   if (!hasValidToken()) return;
   if (timer) clearTimeout(timer);
-  timer = setTimeout(async () => {
-    try {
-      if (await getMeta("driveConnected", false)) await syncWithDrive();
-    } catch {
-      /* the status indicator will prompt the user to sync manually */
-    }
+  timer = setTimeout(() => {
+    timer = null;
+    void flushAutoSync();
   }, 4000);
+}
+
+/**
+ * Push now if there's anything waiting and we still have access. Used when the
+ * person switches away from or closes the app. Never opens a Google popup.
+ */
+export async function flushAutoSync(): Promise<boolean> {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  if (!hasValidToken()) return false;
+  try {
+    if (!(await getMeta("driveConnected", false))) return false;
+    await syncOnce();
+    return true;
+  } catch {
+    return false; // the sync status will show the changes as not synced yet
+  }
 }
