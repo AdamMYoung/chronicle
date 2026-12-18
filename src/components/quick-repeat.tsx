@@ -35,12 +35,12 @@ export function QuickRepeat({ tracker, onFill }: { tracker: Tracker; onFill: (va
   const oneTap = tracker.repeat.oneTap;
 
   return (
-    <section className="grid gap-2 rounded-2xl border bg-card p-3">
+    <section className="grid min-w-0 grid-cols-1 gap-2 rounded-2xl border bg-card p-3">
       <p className="flex items-center gap-2 text-sm font-medium">
         <History className="size-4 text-primary" />
         {oneTap ? "Log again in one tap" : "Start from a recent entry"}
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex min-w-0 flex-wrap gap-2">
         {options.map((o) => (
           <button
             key={o.key}

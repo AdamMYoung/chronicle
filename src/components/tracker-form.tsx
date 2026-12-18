@@ -213,7 +213,7 @@ export function TrackerForm({ tracker, entry }: { tracker: Tracker; entry?: Entr
 
   return (
     <form
-      className="grid gap-6"
+      className="grid grid-cols-1 gap-6"
       onSubmit={(e) => {
         e.preventDefault();
         save();
