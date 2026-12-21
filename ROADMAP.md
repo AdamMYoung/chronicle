@@ -16,7 +16,7 @@ This plan comes from research into what UK doctors ask people with chronic illne
 
 ## Done (v0.1)
 
-- 14 diaries defined as data, with a short explanation for each and NHS/NICE sources
+- 16 diaries defined as data, with a short explanation for each and NHS/NICE sources
 - Today, history, calendar, insights and a printable GP report (PDF/CSV)
 - Pattern comparison ("what comes before a bad day")
 - 33 condition pages and 5 guides, every page linked to the NHS
@@ -24,6 +24,12 @@ This plan comes from research into what UK doctors ask people with chronic illne
 - Installable, works offline, dark mode, large touch targets
 - Body map for pain and head map for headaches, with heat maps in insights and the GP report
 - A simple drinks diary with one-tap water, coffee and tea and daily totals
+- Drinks can be logged as a total for the whole day ("All day"), with a count of drinks
+- Night sleep and naps are separate diaries (naps: one entry each, so count and length come for free). Old sleep entries with a naps total are migrated
+- End-of-day recap: rate the day in a few taps, offered on Today from 5pm and used in Insights and the GP report
+- History keeps the selected diaries and search across reloads and visits
+- Shorter forms: optional fields sit under "More details", time defaults to now, notes are one tap away
+- SEO: canonical addresses, Open Graph and Twitter tags, JSON-LD on condition and guide pages, sitemap and robots, `noindex` on private screens
 - One-tap logging for medicines and drinks, "start from a recent entry" on other diaries, and time shortcuts
 
 ## Next
@@ -54,7 +60,7 @@ Turn "keep a diary" into a plan with a start, an end and a finish line.
 
 ### 6. Low-energy mode
 - "Bad day / OK day / good day" one-tap logging
-- Bigger text, fewer questions, option to hide charts
+- Bigger text, option to hide charts (forms already start short: see "More details")
 - Voice notes (recorded and kept on the device, not sent away for transcription)
 
 ## Later

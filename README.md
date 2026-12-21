@@ -37,24 +37,28 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 
 ## Features
 
-**14 diaries**, each with a short note on why doctors ask for it and how long to keep it.
+**16 diaries**, each with a short note on why doctors ask for it and how long to keep it.
 
 | Diary | What it records | Based on |
 | --- | --- | --- |
 | Symptoms | What, how bad (0–10), how long, triggers, impact on your day | |
 | Food & drink | Meals, common triggers (gluten, dairy, caffeine…), how you felt after | NHS IBS advice, NICE CG61 |
-| Drinks | Water, coffee, tea and other drinks, with one-tap buttons and daily totals | NICE CG61, NHS PoTS |
+| Drinks | Water, coffee, tea and other drinks, with one-tap buttons and daily totals. Log a total for the whole day with "All day" | NICE CG61, NHS PoTS |
 | Bowel | Bristol Stool Scale type, urgency, blood, mucus, pain | NICE CG61 |
 | Headache | Head map, severity, duration, other symptoms, painkillers, triggers, period link | NICE CG150 |
 | Pain | Body map, severity, type of pain, swelling, what helped | NICE NG193 |
 | Energy & activity | Energy, activity level, crashes after effort, brain fog | NICE NG206 |
-| Sleep | Times, hours, quality, waking up refreshed | NHS insomnia |
+| Night sleep | Hours, quality, and (under "More details") times, wakings and waking up refreshed | NHS insomnia |
+| Naps | One entry per nap with its length, so the number of naps and the minutes add up on their own. Older sleep entries that had a naps total were moved here automatically | NHS insomnia |
 | Period & cycle | Flow, product changes, clots, pain, other symptoms | NHS heavy periods, NICE NG73 |
 | Bladder | Drinks, wees, volumes, urgency, leaks | NICE QS77 |
 | Medicines | Name, dose, whether it helped, side effects | |
 | Lying & standing heart rate | Readings lying down and 1–10 minutes after standing | NHS PoTS |
 | Mood & stress | Mood, stress, anxiety | |
+| End-of-day recap | A few taps to rate the whole day: overall, energy, mood, last night's sleep and pain. Offered on Today from 5pm | |
 | Appointments & tests | Who you saw, what was decided, tests, follow-up date | |
+
+**Short forms.** Every form asks for the one or two things that matter, with the rest under "More details (optional)". The time defaults to now (tap "Change time" to set it), and notes are one tap away. Fields you've filled in before open automatically when you edit an entry.
 
 **Quick logging.** Water, coffee and tea are one tap on the Today page, with today's totals. Medicines and other drinks you've logged before can be logged again in one tap too, with an Undo. Other diaries offer "start from a recent entry" to fill in the form with what you usually log (meals, headache pattern, sleep times), and every form has time shortcuts (now, 30 minutes ago, yesterday).
 
@@ -63,7 +67,7 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 **Ways to see your data**
 
 - **Today**: quick-log buttons, today's entries and the last 7 days
-- **History**: searchable, filterable list of everything
+- **History**: searchable, filterable list of everything. The diaries you picked and your search are kept in the address (`?types=pain,headache&q=left`) and remembered on the device, so a reload or coming back later shows the same view
 - **Calendar**: month view shaded by how bad each day was
 - **Insights**: daily charts, most frequent symptoms, pain and headache heat maps, Bristol stool chart, cycle lengths, headache and painkiller days per month, and a simple "what tends to come before a bad day" comparison
 - **GP report**: choose a date range, add what you want from the appointment, then print, save as PDF or download a CSV
@@ -102,6 +106,8 @@ npm run preview      # serves ./out
 | `npm run build` | Build the static site into `out/` |
 | `npm run preview` | Serve the built `out/` folder locally |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run the unit tests (Vitest) |
+| `npm run typecheck` | Type-check the project (run `npx next typegen` once first) |
 | `npm run check:links` | Check every NHS, NICE and charity link still works |
 
 ## Configuration
@@ -155,6 +161,8 @@ No secrets are needed.
 - **Backups.** A backup is a JSON snapshot. With a passphrase it's encrypted with AES-256-GCM, using a key made from the passphrase with PBKDF2-SHA256 (600,000 rounds), all through the browser's Web Crypto API.
 - **Sync.** Google Drive sync uses Google Identity Services for a short-lived token, then calls the Drive API straight from the browser. Merging keeps the most recently changed version of each entry, so nothing is duplicated.
 - **Offline.** A small service worker caches the app's pages and files. It never sees diary data, which isn't sent over the network.
+- **Search engines.** Condition and guide pages have their own titles, descriptions, canonical addresses, Open Graph and Twitter tags and JSON-LD (`MedicalWebPage`, `Article`, breadcrumbs). `sitemap.xml` and `robots.txt` are generated at build time. Screens that show your own diary (log, history, calendar, insights, report, settings) are marked `noindex`.
+- **Data upgrades.** When the stored shape changes, a Dexie version upgrade rewrites existing entries without losing anything (see `src/lib/migrations.ts`). Backups and Drive copies from older versions are upgraded the same way when they're merged.
 - **Insights** are simple counts, averages and comparisons, worked out on the device.
 
 Built with [Next.js](https://nextjs.org), [React](https://react.dev), [Tailwind CSS](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on [Base UI](https://base-ui.com), [Dexie](https://dexie.org), [Recharts](https://recharts.org), [Lucide](https://lucide.dev) icons and [Sonner](https://sonner.emilkowal.ski).
@@ -174,6 +182,9 @@ src/
     conditions.ts      condition pages and their NHS/NICE links
     guides.ts          guide content and sources
     insights.ts        on-device analysis
+    migrations.ts      upgrades for older stored entries (tested)
+    history-view.ts    remembers the History filter
+    seo.ts, site.ts    page metadata helpers and the site address
     db.ts              IndexedDB schema
     sync/              backup files, encryption, Google Drive
 public/                icons, web app manifest, service worker
@@ -186,6 +197,8 @@ docs/screenshots/
 **A new diary:** add an entry to `TRACKERS` in `src/lib/trackers.ts`. Fields are defined as data (`scale`, `single`, `multi`, `number`, `time`, `text`, `bodymap`, `headmap` and so on), and the form, history, calendar, report and CSV pick it up automatically. Include a `why` explaining what doctors use it for, and link the source.
 
 **A new condition:** add an entry to `CONDITIONS` in `src/lib/conditions.ts`. Every condition needs at least one NHS link. Write the summary in your own words, keep it short and plain, and only include facts the linked pages support. Then run `npm run check:links`.
+
+**Fields can be optional detail.** Add `more: true` to a field to put it under "More details". A diary can also set `allDay` (`"optional"` adds an All day switch, `"always"` means the entry is for a day, not a time).
 
 **Ids are stored in people's data.** Don't rename a diary, field, option, symptom or body-map region id once it has been released.
 

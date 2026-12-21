@@ -5,6 +5,9 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { GUIDES, getGuide } from "@/lib/guides";
 import { TRACKERS } from "@/lib/trackers";
 import { Badge } from "@/components/ui/badge";
+import { JsonLd, breadcrumbs } from "@/components/json-ld";
+import { pageMetadata } from "@/lib/seo";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const dynamicParams = false;
 
@@ -15,7 +18,8 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/guides/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const g = getGuide(slug);
-  return { title: g?.title, description: g?.description };
+  if (!g) return {};
+  return pageMetadata({ title: g.title, description: g.description, path: `/guides/${g.slug}/`, type: "article" });
 }
 
 function WhichDiary() {
@@ -45,8 +49,33 @@ export default async function GuidePage({ params }: PageProps<"/guides/[slug]">)
   const { slug } = await params;
   const g = getGuide(slug);
   if (!g) notFound();
+  const url = `${SITE_URL}/guides/${g.slug}/`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "@id": `${url}#article`,
+    mainEntityOfPage: url,
+    headline: g.title,
+    description: g.description,
+    inLanguage: "en-GB",
+    author: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+    publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL, logo: { "@type": "ImageObject", url: `${SITE_URL}/icon-512.png` } },
+    image: `${SITE_URL}/og.png`,
+    citation: g.sources.map((s) => ({ "@type": "WebPage", name: s.label, url: s.url })),
+  };
   return (
     <article className="mx-auto max-w-3xl">
+      <JsonLd data={jsonLd} />
+      <JsonLd
+        data={breadcrumbs(
+          [
+            { name: "Home", path: "/" },
+            { name: "Guides", path: "/guides/" },
+            { name: g.title, path: `/guides/${g.slug}/` },
+          ],
+          SITE_URL,
+        )}
+      />
       <Link href="/guides/" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> All guides
       </Link>

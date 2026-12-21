@@ -9,6 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { RefLink } from "@/components/references";
+import { JsonLd, breadcrumbs } from "@/components/json-ld";
+import { pageMetadata } from "@/lib/seo";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { AddQuestions } from "./add-questions";
 
 export const dynamicParams = false;
@@ -20,7 +23,8 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/conditions/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const c = getCondition(slug);
-  return { title: c?.name, description: c?.summary };
+  if (!c) return {};
+  return pageMetadata({ title: c.name, description: c.summary, path: `/conditions/${c.slug}/`, type: "article" });
 }
 
 export default async function ConditionPage({ params }: PageProps<"/conditions/[slug]">) {
@@ -28,9 +32,40 @@ export default async function ConditionPage({ params }: PageProps<"/conditions/[
   const c = getCondition(slug);
   if (!c) notFound();
   const primary = c.nhs[0];
+  const url = `${SITE_URL}/conditions/${c.slug}/`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "MedicalWebPage",
+    "@id": `${url}#page`,
+    url,
+    name: c.name,
+    description: c.summary,
+    inLanguage: "en-GB",
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+    publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+    about: {
+      "@type": "MedicalCondition",
+      name: c.name,
+      ...(c.aka ? { alternateName: c.aka } : {}),
+      sameAs: c.nhs.map((l) => l.url),
+      signOrSymptom: c.symptoms.map((s) => ({ "@type": "MedicalSymptom", name: symptomLabel(s) })),
+    },
+    citation: [...c.nhs, ...(c.nice ?? [])].map((l) => ({ "@type": "WebPage", name: l.label, url: l.url })),
+  };
 
   return (
     <article className="mx-auto max-w-3xl">
+      <JsonLd data={jsonLd} />
+      <JsonLd
+        data={breadcrumbs(
+          [
+            { name: "Home", path: "/" },
+            { name: "Conditions", path: "/conditions/" },
+            { name: c.name, path: `/conditions/${c.slug}/` },
+          ],
+          SITE_URL,
+        )}
+      />
       <Link href="/conditions/" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> All conditions
       </Link>
@@ -64,7 +99,7 @@ export default async function ConditionPage({ params }: PageProps<"/conditions/[
       <div className="mt-6 grid gap-4">
         <Card>
           <CardHeader>
-            <CardTitle>Symptoms it can involve</CardTitle>
+            <CardTitle as="h2">Symptoms it can involve</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {c.symptoms.map((s) => (
@@ -77,7 +112,7 @@ export default async function ConditionPage({ params }: PageProps<"/conditions/[
 
         <Card>
           <CardHeader>
-            <CardTitle>What to record before an appointment</CardTitle>
+            <CardTitle as="h2">What to record before an appointment</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4">
             <ul className="ml-5 list-disc space-y-1.5">
@@ -97,7 +132,7 @@ export default async function ConditionPage({ params }: PageProps<"/conditions/[
 
         <Card>
           <CardHeader>
-            <CardTitle>Tests you may hear about</CardTitle>
+            <CardTitle as="h2">Tests you may hear about</CardTitle>
           </CardHeader>
           <CardContent>
             <ul className="ml-5 list-disc space-y-1.5">
@@ -111,7 +146,7 @@ export default async function ConditionPage({ params }: PageProps<"/conditions/[
 
         <Card>
           <CardHeader>
-            <CardTitle>Questions you could ask</CardTitle>
+            <CardTitle as="h2">Questions you could ask</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4">
             <ul className="ml-5 list-disc space-y-1.5">
@@ -125,7 +160,7 @@ export default async function ConditionPage({ params }: PageProps<"/conditions/[
 
         <Card>
           <CardHeader>
-            <CardTitle>Sources & support</CardTitle>
+            <CardTitle as="h2">Sources & support</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-1">
             {c.nhs.map((l) => (

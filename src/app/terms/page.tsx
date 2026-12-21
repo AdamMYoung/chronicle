@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { Ext, LegalPage, Mail, type LegalSection } from "@/components/legal-page";
 
-export const metadata: Metadata = {
-  title: "Terms of use",
-  description: "The terms for using Chronicle, a free symptom diary. It's not medical advice, and your data is yours.",
-};
+export const metadata: Metadata = pageMetadata({ title: "Terms of use", description: "The terms for using Chronicle, a free symptom diary. It's not medical advice, and your data is yours.", path: "/terms/" });
 
 const sections: LegalSection[] = [
   {
