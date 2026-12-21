@@ -10,8 +10,9 @@
 import type { FieldValue } from "../db";
 import { TRACKER_MAP, type Field, type TrackerId } from "../trackers";
 import {
-  BODY_PARTS, DRINK_CONTAINERS, DRINK_TYPES, DRUGS, FOODS, FOOD_CONTAINS, HEAD_PARTS, POSITIVE_WORDS, SEVERITY_WORDS, SYMPTOM_TERMS, VOLUME_UNITS,
+  BODY_PARTS, DRINK_CONTAINERS, DRINK_TYPES, DRINK_VERBS, DRUGS, EAT_VERBS, FOOD_CONTAINS, HEAD_PARTS, POSITIVE_WORDS, SEVERITY_WORDS, SYMPTOM_TERMS, TOOK_VERBS, VOLUME_UNITS,
 } from "./lexicon";
+import { drinkTag, hasVerb, negatedBefore, parsed, verbs } from "./nlp";
 import { ALL_DAY, durationsMin, findScore, normalise, scoreAfter, wordScore } from "./numbers";
 import { findTime, findTimes, type TimeHit } from "./times";
 
@@ -40,25 +41,28 @@ const NEGATED = /\b(?:no|not|never|without|didn't|did not|haven't|have not|hardl
 
 /* ---------- Drinks ---------- */
 
-const DRINK_RE = new RegExp(
-  `(?:(\\d+(?:\\.\\d+)?|an?|another|some)\\s+)?(?:(?:small|large|big|tall|huge)\\s+)?(?:(glass(?:es)?|mugs?|cups?|bottles?|cans?|pints?|litres?|liters?|ml|l)\\s+(?:of\\s+)?)?(${DRINK_TYPES.map((d) => `(?<${d.type}>${d.re})`).join("|")})(s|es)?\\b`,
-  "g",
-);
-const DRINK_VERB = /\b(?:had|drank|drink|drinking|drunk|sipped|finished|having|got through|downed|swigged|cuppa)\b/;
+/** quantity, size, container, "of", drink. */
+const DRINK_PATTERN = "(#Value|a|an|another|some)? (small|large|big|tall|huge)? #DrinkContainer? of? #Drink+";
+const SIZE = /^(?:small|large|big|tall|huge)$/;
+
+/** "had", "drinking", "finished", "got through", or the word "cuppa" itself. */
+const drinkVerb = (t: string) => hasVerb(t, DRINK_VERBS) || /\bcuppa\b|\bgot through\b|\bdowned\b/.test(t);
 
 function drinks(t: string, ctx: Ctx): Part[] {
   const out: Part[] = [];
   const allDayWords = ALL_DAY.test(t) || !!ctx.allDay;
-  for (const m of t.matchAll(DRINK_RE)) {
-    if (m.index === undefined) continue;
-    if (NEGATED.test(t.slice(Math.max(0, m.index - 30), m.index + (m[0].length - m[0].trimStart().length)))) continue;
-    const kind = DRINK_TYPES.find((d) => m.groups?.[d.type] !== undefined);
-    if (!kind) continue;
-    const qtyText = m[1];
-    const container = m[2];
-    if (!qtyText && !container && !DRINK_VERB.test(t) && (t.split(" ").length > 6 || t.split(" ").length < 2)) continue;
-    if (kind.needsQty && !qtyText && !container) continue;
-    if (kind.type === "tea" && /\b(?:for|at) tea\b|\btea ?time\b/.test(t) && !qtyText) continue;
+  const doc = parsed(t);
+  doc.match(DRINK_PATTERN).forEach((m) => {
+    if (negatedBefore(doc, m)) return;
+    const terms = m.docs[0];
+    const drinkTags = new Set(terms.filter((term) => term.tags?.has("Drink")).flatMap((term) => [...term.tags!]));
+    const kind = DRINK_TYPES.find((d) => drinkTags.has(drinkTag(d.type)));
+    if (!kind) return;
+    const qtyText = terms[0].tags?.has("Drink") || terms[0].tags?.has("DrinkContainer") || SIZE.test(terms[0].normal) ? undefined : terms[0].normal;
+    const container = terms.find((term) => term.tags?.has("DrinkContainer"))?.normal;
+    if (!qtyText && !container && !drinkVerb(t) && (t.split(" ").length > 6 || t.split(" ").length < 2)) return;
+    if (kind.needsQty && !qtyText && !container) return;
+    if (kind.type === "tea" && /\b(?:for|at) tea\b|\btea ?time\b/.test(t) && !qtyText) return;
     const qty = qtyText && /^\d/.test(qtyText) ? Number(qtyText) : 1;
     let count = qty;
     let ml: number;
@@ -67,7 +71,7 @@ function drinks(t: string, ctx: Ctx): Part[] {
       count = 1;
     } else {
       const unit = container
-        ? kind.type === "alcohol" && /^glass/.test(container) ? 175 : DRINK_CONTAINERS[container.replace(/es$|s$/, (x) => (container.endsWith("glasses") ? "es" : x)) ] ?? DRINK_CONTAINERS[container] ?? kind.ml
+        ? kind.type === "alcohol" && /^glass/.test(container) ? 175 : DRINK_CONTAINERS[container] ?? kind.ml
         : kind.ml;
       ml = Math.round(qty * unit);
     }
@@ -75,7 +79,7 @@ function drinks(t: string, ctx: Ctx): Part[] {
     if (count > 1) values.count = count;
     const day = allDayWords || (/\btoday\b/.test(t) && (count >= 3 || ml >= 1000));
     out.push({ tracker: "drink", values, ...(day ? { allDay: true } : timeOf(ctx)) });
-  }
+  });
   return out;
 }
 
@@ -277,8 +281,11 @@ function headache(t: string, ctx: Ctx): Part[] {
 
 /* ---------- Medicines ---------- */
 
-const TOOK = "(?:took|taken|take|had|popped|swallowed|using|used|applied|injected|needed|have taken)";
+/** "took", "taken", "popped", "had": any form of these verbs counts (compromise matches on the root). */
+const TOOK = verbs(TOOK_VERBS);
 const NOT_MEDS = /^(?:a nap|a shower|a bath|a break|a walk|a rest|my time|some time|a look|a day|the day|care|it easy|off|a moment|the bus|the train|a while|a minute|a seat|part|photos?|notes?|the dog)\b/;
+/** A verb, then fillers ("my", "two"), at most one more word, then the medicine. */
+const TOOK_DRUG = `${TOOK} (my|some|a|an|the|another|extra|more|#Value)* .? #Drug+`;
 
 function medicines(t: string, ctx: Ctx): Part[] {
   const out: Part[] = [];
@@ -291,21 +298,35 @@ function medicines(t: string, ctx: Ctx): Part[] {
     if (kind) values.kind = kind;
     return { tracker: "medication", values, ...timeOf(ctx) };
   };
-  for (const d of DRUGS) {
-    const re = new RegExp(`\\b${TOOK}\\s+(?:(?:my|some|a|an|the|two|\\d+|another|extra|more)\\s+)*(?:\\w+\\s+)?(${d.re})\\b`, "g");
-    for (const m of t.matchAll(re)) {
-      const before = t.slice(Math.max(0, (m.index ?? 0) - 25), m.index);
-      if (NEGATED.test(before)) continue;
-      const name = d.name || m[1].replace(/\b\w/g, (c) => c.toUpperCase());
+  const doc = parsed(t);
+  doc.match(TOOK_DRUG).forEach((m) => {
+    if (negatedBefore(doc, m)) return;
+    // Each run of terms with the same medicine tag is one medicine ("iron tablets, vitamin d" is two).
+    const all = doc.docs.flat();
+    const runs: (typeof all)[] = [];
+    for (const x of (m.docs[0] ?? []).filter((x) => x.tags?.has("Drug"))) {
+      const tag = [...x.tags!].find((g) => /^Drug\d+$/.test(g));
+      const run = runs.at(-1);
+      if (run && [...run[0].tags!].includes(tag!) && !run.at(-1)!.post?.trim()) run.push(x);
+      else runs.push([x]);
+    }
+    for (const run of runs) {
+      const entry = DRUGS[Number([...run[0].tags!].find((g) => /^Drug\d+$/.test(g))!.slice(4))];
+      let surface = run.map((x) => x.normal).join(" ");
+      // "omega 3": the number is part of the name, though the tagger leaves it a number.
+      const next = all[all.findIndex((x) => x.id === run.at(-1)!.id) + 1]?.normal;
+      if (next && entry.words.includes(`${surface} ${next}`)) surface += ` ${next}`;
+      const name = entry.name || surface.replace(/\b\w/g, (c) => c.toUpperCase());
       if (seen.has(name)) continue;
       seen.add(name);
-      out.push(mk(name, d.kind));
+      out.push(mk(name, entry.kind));
     }
-  }
+  });
   if (!out.length) {
-    const generic = t.match(new RegExp(`\\b${TOOK}\\s+(?:my |some |the )(meds|medication|medicine|tablets|pills)\\b`));
-    if (generic && !NEGATED.test(t.slice(Math.max(0, (generic.index ?? 0) - 25), generic.index))) out.push(mk(""));
-    const named = t.match(new RegExp(`\\b(?:took|taken|popped)\\s+my\\s+([a-z][a-z-]{3,})\\b`));
+    doc.match(`${TOOK} (my|some|the) (meds|medication|medicine|tablets|pills)`).forEach((m) => {
+      if (!out.length && !negatedBefore(doc, m)) out.push(mk(""));
+    });
+    const named = t.match(/\b(?:took|taken|popped)\s+my\s+([a-z][a-z-]{3,})\b/);
     if (!out.length && named && !NOT_MEDS.test(`${named[1]}`) && !/^(?:meds|medication|medicine|tablets|pills|time|day|nap)$/.test(named[1])) out.push(mk(named[1].replace(/^\w/, (c) => c.toUpperCase())));
   }
   return out;
@@ -390,7 +411,7 @@ function symptoms(t: string, ctx: Ctx): Part[] {
   return [{ tracker: "symptom", values, ...timeOf(ctx) }];
 }
 
-const EAT_VERB = /\b(?:ate|eaten|eating|eat|had|have|having|snacked|munched|grabbed)\b/;
+const eatVerb = (t: string) => hasVerb(t, EAT_VERBS);
 const MEALS: [RegExp, string][] = [
   [/\bbreakfast\b/, "breakfast"],
   [/\blunch(?:time)?\b/, "lunch"],
@@ -399,12 +420,17 @@ const MEALS: [RegExp, string][] = [
 ];
 
 function food(t: string, ctx: Ctx): Part[] {
-  const foodRe = new RegExp(`\\b(?:${FOODS})\\b`);
-  if ((!EAT_VERB.test(t) && (ctx.eatVerb || !/\bfor (?:breakfast|lunch(?:time)?|dinner|supper)\b/.test(t))) || !foodRe.test(t)) return [];
+  const doc = parsed(t);
+  if ((!eatVerb(t) && (ctx.eatVerb || !/\bfor (?:breakfast|lunch(?:time)?|dinner|supper)\b/.test(t))) || !doc.has("#Food")) return [];
   const values: Record<string, FieldValue> = {};
   const meal = MEALS.find(([re]) => re.test(t));
   if (meal) values.meal = meal[1];
-  const m = t.match(new RegExp(`\\b(?:ate|eaten|eating|eat|had|have|having|snacked on|snacked|munched|grabbed)\\s+(.+)`));
+  // What was eaten is everything after the first eating verb ("snacked on" counts as one).
+  const terms = doc.docs.flat();
+  const verb = doc.match(verbs(EAT_VERBS)).docs[0]?.[0];
+  const at = verb ? terms.findIndex((x) => x.id === verb.id) : -1;
+  const after = at >= 0 ? terms.slice(at + 1) : [];
+  const m = at >= 0 ? [t, (after[0]?.normal === "on" ? after.slice(1) : after).map((x) => `${x.pre}${x.text}${x.post}`).join("").trim()] : null;
   let items = (m?.[1] ?? t)
     .replace(/\b(?:for|as my|as a|at) (?:breakfast|lunch(?:time)?|dinner|supper|a snack|snack)\b/g, "")
     .replace(/\b(?:this morning|this afternoon|this evening|tonight|yesterday|today|at \d{1,2}(?::\d{2})?\s*(?:am|pm)?)\b/g, "")
@@ -518,7 +544,7 @@ export function parseUtterance(raw: string, now: Date = new Date()): Draft[] {
   // "End of day recap, energy 4, mood 7": the whole thing is one recap, not four diaries.
   if (/\brecap\b/.test(text)) return recap(text).map((p) => ({ ...p, id: `v${++counter}`, source: text }));
   const allDay = ALL_DAY.test(text);
-  const eatVerb = EAT_VERB.test(text);
+  const eatVerb = hasVerb(text, EAT_VERBS);
   // A time said once applies to everything said; with two different ones it only applies to its own clause.
   const hits = findTimes(text, now);
   const globalTime = hits.length && new Set(hits.map((h) => h.at.getTime())).size === 1 ? hits[0] : null;

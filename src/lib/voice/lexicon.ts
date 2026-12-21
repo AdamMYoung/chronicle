@@ -24,35 +24,76 @@ export const POSITIVE_WORDS: [RegExp, number][] = [
   [/\b(?:great|excellent|brilliant|fantastic|wonderful|full of energy|buzzing|high|best)\b/, 9],
 ];
 
-export const DRINK_TYPES: { type: string; re: string; ml: number; needsQty?: boolean }[] = [
-  { type: "decaf", re: "decaf(?:feinated)?(?: (?:coffee|tea))?", ml: 300 },
-  { type: "herbal", re: "(?:herbal|peppermint|camomile|chamomile|fruit|green|ginger) tea|herbal", ml: 300 },
-  { type: "energy", re: "energy drink|red bull|monster|lucozade", ml: 330 },
-  { type: "coffee", re: "coffee|espresso|latte|cappuccino|flat white|americano|mocha|cold brew", ml: 300 },
-  { type: "tea", re: "tea|cuppa|brew", ml: 300 },
-  { type: "water", re: "water|sparkling water", ml: 250 },
-  { type: "squash", re: "squash|juice|cordial|smoothie", ml: 250 },
-  { type: "fizzy", re: "cola|coke|pepsi|lemonade|fizzy drink|soda|irn bru|tonic", ml: 330 },
-  { type: "milk", re: "milk|hot chocolate|milkshake|cocoa", ml: 250, needsQty: true },
-  { type: "alcohol", re: "beer|lager|ale|wine|prosecco|champagne|gin|vodka|whisky|whiskey|rum|cider|cocktail|spirits?|alcohol|g and t|gin and tonic", ml: 330 },
-];
+/**
+ * Drinks by kind. `words` are the singular forms people say; plurals are made
+ * from them (see `plural`). Order matters: "decaf coffee" must be tried as decaf
+ * before coffee, "cold brew" as coffee before "brew" is tea.
+ */
+export const DRINK_TYPES: { type: string; words: string[]; ml: number; needsQty?: boolean; re: string }[] = (
+  [
+    { type: "decaf", words: ["decaf", "decaffeinated", "decaf coffee", "decaf tea", "decaffeinated coffee", "decaffeinated tea"], ml: 300 },
+    { type: "herbal", words: ["herbal tea", "peppermint tea", "camomile tea", "chamomile tea", "fruit tea", "green tea", "ginger tea", "herbal"], ml: 300 },
+    { type: "energy", words: ["energy drink", "red bull", "monster", "lucozade"], ml: 330 },
+    { type: "coffee", words: ["coffee", "espresso", "latte", "cappuccino", "flat white", "americano", "mocha", "cold brew"], ml: 300 },
+    { type: "tea", words: ["tea", "cuppa", "brew"], ml: 300 },
+    { type: "water", words: ["water", "sparkling water"], ml: 250 },
+    { type: "squash", words: ["squash", "juice", "cordial", "smoothie"], ml: 250 },
+    { type: "fizzy", words: ["cola", "coke", "pepsi", "lemonade", "fizzy drink", "soda", "irn bru", "tonic"], ml: 330 },
+    { type: "milk", words: ["milk", "hot chocolate", "milkshake", "cocoa"], ml: 250, needsQty: true },
+    { type: "alcohol", words: ["beer", "lager", "ale", "wine", "prosecco", "champagne", "gin", "vodka", "whisky", "whiskey", "rum", "cider", "cocktail", "spirit", "alcohol", "g and t", "gin and tonic"], ml: 330 },
+  ] as Omit<(typeof DRINK_TYPES)[number], "re">[]
+).map((d) => ({ ...d, re: [...d.words].sort((a, b) => b.length - a.length).join("|") + "|" + [...d.words].sort((a, b) => b.length - a.length).map(plural).join("|") }));
+
+/** "coffee" to "coffees", "glass" to "glasses", "flat white" to "flat whites". */
+export function plural(word: string) {
+  return /(?:s|x|ch|sh)$/.test(word) ? `${word}es` : `${word}s`;
+}
+
+/** Every number word up to ninety-nine, so the tagger is never left guessing whether "five" is a number. */
+export const NUMBER_WORDS =
+  "zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety";
+
+/** Verbs for taking a medicine, in any form (took, taken, taking, popped...). */
+/** Verbs for eating and drinking, in any form (ate, eaten, snacked on, drank...). */
+export const EAT_VERBS = ["eat", "have", "snack", "munch", "grab"];
+export const DRINK_VERBS = ["have", "drink", "sip", "finish", "swig"];
+
+export const TOOK_VERBS = ["take", "have", "pop", "swallow", "use", "apply", "inject", "need"];
+
+/** Words that turn the next few words into something that did not happen: "no coffee", "cut out tea". */
+export const NEGATORS = ["no", "not", "never", "without", "hardly any", "barely", "cut out", "avoid", "avoiding", "avoided", "stopped", "skipped", "skip"];
 
 export const DRINK_CONTAINERS: Record<string, number> = {
   glass: 250, glasses: 250, mug: 300, mugs: 300, cup: 300, cups: 300, bottle: 500, bottles: 500, can: 330, cans: 330, pint: 568, pints: 568,
 };
 export const VOLUME_UNITS: Record<string, number> = { litre: 1000, litres: 1000, liter: 1000, liters: 1000, l: 1000, ml: 1 };
 
-export const DRUGS: { re: string; name: string; kind?: "otc" | "prescribed" | "supplement"; headacheClass?: "simple" | "triptan" | "combination" | "opioid" }[] = [
-  { re: "ibuprofen|nurofen", name: "Ibuprofen", kind: "otc", headacheClass: "simple" },
-  { re: "paracetamol|panadol|calpol", name: "Paracetamol", kind: "otc", headacheClass: "simple" },
-  { re: "aspirin", name: "Aspirin", kind: "otc", headacheClass: "simple" },
-  { re: "naproxen", name: "Naproxen", kind: "otc", headacheClass: "simple" },
-  { re: "co-?codamol", name: "Co-codamol", kind: "prescribed", headacheClass: "combination" },
-  { re: "codeine|tramadol|morphine|oxycodone", name: "", kind: "prescribed", headacheClass: "opioid" },
-  { re: "sumatriptan|rizatriptan|zolmitriptan|eletriptan|triptan", name: "", kind: "prescribed", headacheClass: "triptan" },
-  { re: "mebeverine|buscopan|peppermint oil|loperamide|imodium|omeprazole|lansoprazole|gaviscon|gabapentin|pregabalin|amitriptyline|propranolol|fludrocortisone|ivabradine|levothyroxine|metformin|prednisolone|hydroxychloroquine|methotrexate|naltrexone|cetirizine|loratadine|antihistamines?", name: "", kind: "prescribed" },
-  { re: "vitamin [a-z]\\d*|iron tablets?|iron|magnesium|zinc|b12|omega ?3|fish oil|probiotics?|melatonin|electrolytes?|salt tablets?", name: "", kind: "supplement" },
+type DrugEntry = { words: string[]; name: string; kind?: "otc" | "prescribed" | "supplement"; headacheClass?: "simple" | "triptan" | "combination" | "opioid" };
+/**
+ * Medicines and supplements people name. `name` is what the entry is called; empty means
+ * "say it the way it was said, capitalised". `words` are the ways to say it, one tag each.
+ */
+const DRUG_LIST: DrugEntry[] = [
+  { words: ["ibuprofen", "nurofen"], name: "Ibuprofen", kind: "otc", headacheClass: "simple" },
+  { words: ["paracetamol", "panadol", "calpol"], name: "Paracetamol", kind: "otc", headacheClass: "simple" },
+  { words: ["aspirin"], name: "Aspirin", kind: "otc", headacheClass: "simple" },
+  { words: ["naproxen"], name: "Naproxen", kind: "otc", headacheClass: "simple" },
+  { words: ["co-codamol", "cocodamol", "co codamol"], name: "Co-codamol", kind: "prescribed", headacheClass: "combination" },
+  { words: ["codeine", "tramadol", "morphine", "oxycodone"], name: "", kind: "prescribed", headacheClass: "opioid" },
+  { words: ["sumatriptan", "rizatriptan", "zolmitriptan", "eletriptan", "triptan"], name: "", kind: "prescribed", headacheClass: "triptan" },
+  {
+    words: ["mebeverine", "buscopan", "peppermint oil", "loperamide", "imodium", "omeprazole", "lansoprazole", "gaviscon", "gabapentin", "pregabalin", "amitriptyline", "propranolol", "fludrocortisone", "ivabradine", "levothyroxine", "metformin", "prednisolone", "hydroxychloroquine", "methotrexate", "naltrexone", "cetirizine", "loratadine", "antihistamine"],
+    name: "",
+    kind: "prescribed",
+  },
+  {
+    words: ["vitamin a", "vitamin b", "vitamin c", "vitamin d", "vitamin e", "vitamin k", "vitamin b6", "vitamin b12", "vitamin d3", "iron tablet", "iron", "magnesium", "zinc", "b12", "omega 3", "omega3", "fish oil", "probiotic", "melatonin", "electrolyte", "salt tablet"],
+    name: "",
+    kind: "supplement",
+  },
 ];
+const alternatives = (words: string[]) => [...words].sort((a, b) => b.length - a.length).flatMap((w) => [w, plural(w)]).map((w) => w.replace(/[-]/g, "-?").replace(/ /g, "\\s?")).join("|");
+export const DRUGS: (DrugEntry & { re: string })[] = DRUG_LIST.map((d) => ({ ...d, re: alternatives(d.words) }));
 
 export const SYMPTOM_TERMS: [RegExp, string][] = [
   [/\bchest pain\b|\bpain in my chest\b|\btight chest\b|\bchest tightness\b/, "chest-pain"],
@@ -79,8 +120,13 @@ export const SYMPTOM_TERMS: [RegExp, string][] = [
   [/\bpee(?:ing)? (?:a lot|often|loads)\b|\bneeding to pee\b/, "frequent-urination"],
 ];
 
-export const FOODS =
-  "toast|bread|sandwich(?:es)?|pasta|rice|pizza|cereal|porridge|soup|salad|curry|eggs?|omelette|chips|burgers?|steak|chicken|fish|cheese|yog(?:h)?urt|banana|apple|fruit|biscuits?|cake|chocolate|crisps|pie|sausages?|bacon|beans|noodles|takeaway|ready meal|stir fry|lasagne|wraps?|bagels?|muffins?|pancakes?|nuts|oats|kebab|fajitas?|sushi|potatoes?|vegetables?|veg|roast|stew|fry-up|crumpets?|croissants?|ice cream|pudding|jacket potato|cheese on toast|beans on toast";
+/** Foods people name. Plurals are made from these (see `plural`), so "sandwich" also covers "sandwiches". */
+export const FOOD_WORDS = [
+  "toast", "bread", "sandwich", "pasta", "rice", "pizza", "cereal", "porridge", "soup", "salad", "curry", "curries", "egg", "omelette", "chip", "burger", "steak", "chicken", "fish", "cheese",
+  "yoghurt", "yogurt", "banana", "apple", "fruit", "biscuit", "cake", "chocolate", "crisps", "pie", "sausage", "bacon", "beans", "noodles", "takeaway", "ready meal", "stir fry", "lasagne", "wrap",
+  "bagel", "muffin", "pancake", "nuts", "oats", "kebab", "fajita", "sushi", "potato", "potatoes", "vegetable", "veg", "roast", "stew", "fry-up", "crumpet", "croissant", "ice cream", "pudding",
+  "jacket potato", "cheese on toast", "beans on toast",
+];
 
 export const FOOD_CONTAINS: [RegExp, string][] = [
   [/\b(?:bread|toast|pasta|sandwich(?:es)?|pizza|cereal|wheat|biscuits?|cake|wraps?|bagels?|muffins?|pancakes?|noodles|pie|lasagne|crumpets?|croissants?)\b/, "gluten"],

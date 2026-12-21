@@ -3,15 +3,32 @@
  * logger. No models and no network: regular expressions and word lists only.
  */
 
-const UNITS: Record<string, number> = {
-  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
-};
-const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+import { nlp, type Doc } from "./nlp";
+import { NUMBER_WORDS } from "./lexicon";
 
-const WORD = Object.keys(UNITS).join("|");
-const TENS_WORD = Object.keys(TENS).join("|");
-const NUMBER_WORDS = new RegExp(`\\b(?:(${TENS_WORD})(?:[\\s-](${WORD}))?|(${WORD}))\\b`, "g");
+/**
+ * Number words to digits ("twenty five" to 25, "six and a half" to 6.5, "a hundred" to
+ * 100), using compromise. "five out of ten" is a score, not a fraction, so it is left
+ * for the digit pass below; ordinals ("second") stay words.
+ */
+function wordsToDigits(s: string): string {
+  s = s.replace(/\b(\w+) out of (\w+)\b/g, (_m, a: string, b: string) => `${digit(a)} out of ${digit(b)}`);
+  const doc = nlp(s);
+  // The tagger reads "a five" after "head" as a noun; the words themselves are never anything else.
+  doc.match(`(${NUMBER_WORDS})`).unTag("Noun").tag("Cardinal").tag("TextValue");
+  doc.numbers().forEach((n) => {
+    if (n.has("#Ordinal") || /\bof\b/.test(n.text())) return;
+    (n as ReturnType<Doc["numbers"]>).toNumber();
+  });
+  return doc.text();
+}
+
+/** The one-word numbers inside "x out of y", which compromise would otherwise read as a fraction. */
+function digit(word: string): string {
+  const n = nlp(word).numbers();
+  const v = n.get();
+  return n.found ? String(Array.isArray(v) ? v[0] : v) : word;
+}
 
 /**
  * Lower-case the speech and turn it into something regular expressions can
@@ -29,7 +46,7 @@ export function normalise(input: string): string {
   s = s.replace(/\ban hour and a half\b/g, "1.5 hours").replace(/\ban hour\b/g, "1 hour");
   s = s.replace(/\ba couple of\b|\ba couple\b/g, "2");
   s = s.replace(/\bthree times\b/g, "3 times").replace(/\btwice\b/g, "2 times").replace(/\bthrice\b/g, "3 times");
-  s = s.replace(NUMBER_WORDS, (_m, tens, unit, single) => String(tens ? TENS[tens] + (unit ? UNITS[unit] : 0) : UNITS[single]));
+  s = wordsToDigits(s);
   s = s.replace(/(\d+(?:\.\d+)?) and a half\b/g, (_m, n) => String(Number(n) + 0.5));
   // "20 and 45 minutes" means two lengths.
   s = s.replace(/\b(\d+) and (\d+) (minutes?|mins?|hours?|hrs?)\b/g, "$1 $3, $2 $3");
