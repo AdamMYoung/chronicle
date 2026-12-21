@@ -17,6 +17,8 @@ export interface Expected {
   /** Local time of day the entry should be set to, "HH:MM". */
   at?: string;
   missing?: string[];
+  /** The fuzzy pass should be asking "Did you mean ...?" about this value, with nothing filled in. */
+  suggest?: string;
 }
 export interface Case {
   say: string;
@@ -271,4 +273,23 @@ const THIRD_BATCH: Case[] = [
   { say: "took ibuprofen tomorrow", expect: [e("medication", { name: "Ibuprofen" })], note: "no time is read from a future word" },
 ];
 
-export const CASES: Case[] = [...FIRST_BATCH, ...SECOND_BATCH, ...THIRD_BATCH];
+/**
+ * Speech recognition mangling a medicine or symptom. These are never filled in silently: the entry
+ * is made with the guessed field empty and a "Did you mean ...?" question (`suggest`).
+ */
+const FUZZY_BATCH: Case[] = [
+  { say: "took ibuprophen", expect: [e("medication", {}, { suggest: "Ibuprofen", missing: ["name"] })] },
+  { say: "took some coco damol this morning", expect: [e("medication", {}, { suggest: "Co-codamol", missing: ["name"], at: "09:00" })] },
+  { say: "took two nap rocks in", expect: [e("medication", {}, { suggest: "Naproxen", missing: ["name"] })] },
+  { say: "popped a parasetamol 500mg", expect: [e("medication", { dose: "500mg" }, { suggest: "Paracetamol", missing: ["name"] })] },
+  { say: "took my gabapentine at 8am", expect: [e("medication", {}, { suggest: "Gabapentin", missing: ["name"], at: "08:00" })] },
+  { say: "I've got a migrane, about a 6", expect: [e("headache", { severity: 6 }, { suggest: "migraine", missing: ["confirm"] })] },
+  { say: "feeling nauseus, about a 4", expect: [e("symptom", { severity: 4 }, { suggest: "nausea", missing: ["symptoms"] })] },
+  { say: "dizzyness when I stand up, 5", expect: [e("symptom", { severity: 5 }, { suggest: "dizziness", missing: ["symptoms"] })] },
+  { say: "I didn't take my ibuprophen", expect: [], note: "negation holds for a guess too" },
+  { say: "took ibuprofen", expect: [e("medication", { name: "Ibuprofen" })], note: "spelt right, so nothing to ask" },
+  { say: "mornings are my worst time", expect: [], note: "morning is not morphine" },
+  { say: "I sat down for ten minutes and rested", expect: [], note: "no look-alike words" },
+];
+
+export const CASES: Case[] = [...FIRST_BATCH, ...SECOND_BATCH, ...THIRD_BATCH, ...FUZZY_BATCH];

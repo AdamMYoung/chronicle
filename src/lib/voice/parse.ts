@@ -14,6 +14,7 @@ import {
 } from "./lexicon";
 import { drinkTag, hasVerb, negatedBefore, parsed, verbs } from "./nlp";
 import { ALL_DAY, durationsMin, findScore, normalise, scoreAfter, wordScore } from "./numbers";
+import { fuzzyHits, type FuzzyHit } from "./fuzzy";
 import { findTime, findTimes, type TimeHit } from "./times";
 
 export interface Draft {
@@ -25,13 +26,18 @@ export interface Draft {
   allDay?: boolean;
   /** The words this came from. */
   source: string;
-  /** Things the parser half-knows, such as a body part whose side is still unknown. */
+  /**
+   * Things the parser half-knows: a body part whose side is still unknown (`region`), or a guess from the
+   * fuzzy pass that waits for a yes (`suggestField`, `suggestValue`, `suggestLabel`; `rejected` once refused).
+   */
   hint?: Record<string, string>;
 }
 
 export interface Question {
   field: string;
   ask: string;
+  /** A guess the walker can confirm with one tap ("naproxen"): the fuzzy pass made it, nothing is filled in yet. */
+  suggest?: string;
 }
 
 type Part = Omit<Draft, "id" | "source">;
@@ -522,6 +528,76 @@ function appointment(t: string, ctx: Ctx): Part[] {
   return [{ tracker: "appointment", values, ...timeOf(ctx) }];
 }
 
+/* ---------- Words that sounded like something ---------- */
+
+/** The values without these fields. */
+const without = (values: Record<string, FieldValue>, ...fields: string[]) => Object.fromEntries(Object.entries(values).filter(([k]) => !fields.includes(k)));
+
+const suggestion = (field: string, value: string, label: string) => ({ suggestField: field, suggestValue: value, suggestLabel: label });
+
+/** The clause with what was heard put right: "took coco damol" becomes "took co codamol". */
+const putRight = (g: string, hits: FuzzyHit[]) => hits.reduce((s, h) => s.replace(new RegExp(`\\b${h.spoken.split(" ").join("[^a-z]+")}\\b`), h.word), g);
+
+/** The name an entry is logged under, for a drug word. */
+const drugName = (h: FuzzyHit) => DRUGS[h.ref as number].name || h.word.replace(/\b\w/g, (c) => c.toUpperCase());
+
+/**
+ * Guesses worth making: not already said properly in the same clause, and the clause only makes sense
+ * with the word put right ("took coco damol" does; "the nap rocks in the sun" does not).
+ */
+function guessesIn(g: string, ctx: Ctx): FuzzyHit[] {
+  const hits = fuzzyHits(g);
+  if (!hits.length) return [];
+  const said = medicines(g, ctx).map((p) => p.values.name);
+  return hits.filter((h) => {
+    const fixed = putRight(g, [h]);
+    if (h.kind === "drug") return !said.includes(drugName(h)) && medicines(fixed, ctx).some((p) => p.values.name === drugName(h));
+    if (h.kind === "symptom") return symptoms(fixed, ctx).some((p) => (p.values.symptoms as string[]).includes(h.ref as string));
+    return !HEADACHE_RE.test(g) && headache(fixed, ctx).length > 0;
+  });
+}
+
+/**
+ * Read a clause, allowing for words that sound like a medicine, symptom or headache ("coco damol",
+ * "migrane"). The clause is read with the word put right, then whatever came from a guess is kept as a
+ * draft with the guessed field left empty and a hint, so the follow-up question asks "Did you mean ...?".
+ */
+function readClause(g: string, ctx: Ctx): Part[] {
+  const hits = guessesIn(g, ctx);
+  if (!hits.length) return EXTRACTORS.flatMap((ex) => ex(g, ctx));
+  let parts = EXTRACTORS.flatMap((ex) => ex(putRight(g, hits), ctx));
+  // A guessed medicine must not quietly fill in a headache's painkiller: that comes only from what was said properly.
+  if (hits.some((h) => h.kind === "drug")) {
+    const said = headache(g, ctx)[0]?.values.medClass;
+    parts = parts.map((p) => {
+      if (p.tracker !== "headache") return p;
+      const values = without(p.values, "medClass");
+      return { ...p, values: said ? { ...values, medClass: said } : values };
+    });
+  }
+  for (const h of hits) {
+    if (h.kind === "drug") {
+      const want = drugName(h);
+      parts = parts.map((p) => {
+        if (p.tracker !== "medication" || p.values.name !== want) return p;
+        const values = without(p.values, "name", "kind");
+        return { ...p, values, hint: suggestion("name", want, want.toLowerCase()) };
+      });
+    } else if (h.kind === "symptom") {
+      parts = parts.map((p) => {
+        const ids = p.values.symptoms as string[] | undefined;
+        if (p.tracker !== "symptom" || p.hint?.suggestField || !ids?.includes(h.ref as string)) return p;
+        const values = without(p.values, "symptoms");
+        const rest = ids.filter((x) => x !== h.ref);
+        return { ...p, values: rest.length ? { ...values, symptoms: rest } : values, hint: suggestion("symptoms", h.ref as string, h.word) };
+      });
+    } else {
+      parts = parts.map((p) => (p.tracker === "headache" && !HEADACHE_RE.test(g) ? { ...p, hint: { ...p.hint, ...suggestion("confirm", h.word, h.word) } } : p));
+    }
+  }
+  return parts;
+}
+
 /* ---------- Putting it together ---------- */
 
 type Extractor = (t: string, ctx: Ctx) => Part[];
@@ -560,7 +636,7 @@ export function parseUtterance(raw: string, now: Date = new Date()): Draft[] {
   const groups: string[] = [];
   let lead = "";
   for (const c of parts) {
-    const topical = EXTRACTORS.some((ex) => ex(c, ctxFor(c)).length > 0);
+    const topical = EXTRACTORS.some((ex) => ex(c, ctxFor(c)).length > 0) || guessesIn(c, ctxFor(c)).length > 0;
     if (topical) {
       groups.push(`${lead} ${c}`.trim());
       lead = "";
@@ -570,9 +646,7 @@ export function parseUtterance(raw: string, now: Date = new Date()): Draft[] {
   const drafts: Draft[] = [];
   for (const g of groups) {
     const ctx = ctxFor(g);
-    for (const ex of EXTRACTORS) {
-      for (const p of ex(g, ctx)) drafts.push({ ...p, id: `v${++counter}`, source: g });
-    }
+    for (const p of readClause(g, ctx)) drafts.push({ ...p, id: `v${++counter}`, source: g });
   }
   return enrich(mergeSingles(drafts));
 }
@@ -580,7 +654,7 @@ export function parseUtterance(raw: string, now: Date = new Date()): Draft[] {
 function mergeSingles(drafts: Draft[]): Draft[] {
   const out: Draft[] = [];
   for (const d of drafts) {
-    const sameSymptoms = (o: Draft) => d.tracker === "symptom" && o.tracker === "symptom" && [...(o.values.symptoms as string[])].sort().join() === [...(d.values.symptoms as string[])].sort().join();
+    const sameSymptoms = (o: Draft) => d.tracker === "symptom" && o.tracker === "symptom" && !!d.values.symptoms && !!o.values.symptoms && [...(o.values.symptoms as string[])].sort().join() === [...(d.values.symptoms as string[])].sort().join();
     const prior = MERGE.includes(d.tracker) ? out.find((o) => o.tracker === d.tracker) : out.find(sameSymptoms);
     if (prior) {
       prior.values = { ...prior.values, ...d.values };
@@ -651,15 +725,23 @@ function shown(f: Field, values: Record<string, FieldValue>) {
   return Array.isArray(v) ? v.some((x) => f.showIf!.in.includes(x)) : typeof v === "string" && f.showIf.in.includes(v);
 }
 
-/** What the form needs that wasn't said. */
+/** What the form needs that wasn't said. A guess from the fuzzy pass is asked as "Did you mean ...?". */
 export function questionsFor(d: Draft): Question[] {
-  return TRACKER_MAP[d.tracker].fields
-    .filter((f) => f.required && shown(f, d.values) && isEmpty(d.values[f.id]))
-    .map((f) => ({
-      field: f.id,
-      ask: f.id === "location" && d.hint?.region ? "Which side, left or right?" : (ASK[`${d.tracker}.${f.id}`] ?? `${f.label}?`),
-    }));
+  const hint = d.hint;
+  if (hint?.rejected) return [];
+  const label = hint?.suggestField ? hint.suggestLabel : undefined;
+  const ask = (f: Field) => {
+    if (label && hint?.suggestField === f.id) return { field: f.id, ask: `Did you mean ${label}? Say yes, or tell me what it was.`, suggest: label };
+    return { field: f.id, ask: f.id === "location" && hint?.region ? "Which side, left or right?" : (ASK[`${d.tracker}.${f.id}`] ?? `${f.label}?`) };
+  };
+  const qs = TRACKER_MAP[d.tracker].fields.filter((f) => f.required && shown(f, d.values) && isEmpty(d.values[f.id])).map(ask);
+  // Some guesses fill no field (a headache heard as "migrane"): they are confirmed on their own.
+  if (label && hint?.suggestField === "confirm") qs.unshift({ field: "confirm", ask: `Did you mean a ${label}? Say yes or no.`, suggest: label } as Question);
+  return qs;
 }
+
+const YES = /^(?:yes|yeah|yep|yup|yea|correct|right|that's right|that is right|exactly|sure|ok|okay|please)\b/;
+const NO = /^(?:no|nope|nah|not)\b/;
 
 const SINGLE_WORDS: Record<string, [RegExp, string][]> = {
   "food.meal": MEALS,
@@ -671,10 +753,24 @@ const SINGLE_WORDS: Record<string, [RegExp, string][]> = {
 
 /** Fold an answer to one question into the draft. Returns the draft unchanged if the answer didn't help. */
 export function answerQuestion(d: Draft, field: string, answer: string): Draft {
-  const f = TRACKER_MAP[d.tracker].fields.find((x) => x.id === field);
-  if (!f) return d;
   const raw = answer.trim();
   const t = normalise(raw);
+  const guess = d.hint?.suggestField;
+  if (guess && (field === guess || field === "confirm")) {
+    const { suggestValue } = d.hint!;
+    const rest = Object.fromEntries(Object.entries(d.hint!).filter(([k]) => !k.startsWith("suggest")));
+    const settled = (values: Record<string, FieldValue>, extra: Record<string, string> = {}): Draft => {
+      const hint = { ...rest, ...extra };
+      return { id: d.id, tracker: d.tracker, source: d.source, ...(d.at ? { at: d.at } : {}), ...(d.allDay ? { allDay: true } : {}), values, ...(Object.keys(hint).length ? { hint } : {}) };
+    };
+    if (YES.test(t)) return settled(field === "confirm" ? d.values : { ...d.values, [field]: field === "symptoms" ? suggestValue!.split(",") : suggestValue! });
+    if (NO.test(t) && field === "confirm") return settled(d.values, { rejected: "1" });
+    if (NO.test(t)) return settled(d.values);
+  }
+  const f = TRACKER_MAP[d.tracker].fields.find((x) => x.id === field);
+  if (!f) return d;
+  // A bare yes or no is never the name of a medicine or a note.
+  if (YES.test(t) && t.split(" ").length === 1 && (f.type === "text" || f.type === "textarea")) return d;
   let value: FieldValue;
   switch (f.type) {
     case "scale": {
@@ -730,7 +826,9 @@ export function answerQuestion(d: Draft, field: string, answer: string): Draft {
   }
   if (isEmpty(value)) return d;
   const { hint, ...rest } = d;
-  return { ...rest, ...(hint && field !== "location" ? { hint } : {}), values: { ...d.values, [field]: value } };
+  // Answering the question in your own words settles any guess made for that field.
+  const kept = hint && field !== "location" ? Object.fromEntries(Object.entries(hint).filter(([k]) => !(field === hint.suggestField && k.startsWith("suggest")))) : undefined;
+  return { ...rest, ...(kept && Object.keys(kept).length ? { hint: kept } : {}), values: { ...d.values, [field]: value } };
 }
 
 /** The first thing still worth asking, across all drafts. Several drafts missing the same thing are asked once. */

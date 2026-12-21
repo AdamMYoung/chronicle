@@ -99,13 +99,13 @@ export const DRUGS: (DrugEntry & { re: string })[] = DRUG_LIST.map((d) => ({ ...
  * Symptoms by what people say. Each phrase is a compromise match: `{faint}` is any form of
  * the verb ("fainted", "fainting"), several words are matched in order, `(a|b)` is either.
  */
-export const SYMPTOM_TERMS: { id: string; say: string[] }[] = [
+export const SYMPTOM_TERMS: { id: string; say: string[]; /** Plain spellings the fuzzy pass may match, when `say` holds roots. */ forms?: string[] }[] = [
   { id: "chest-pain", say: ["chest pain", "pain in my chest", "tight chest", "chest tightness"] },
-  { id: "fainting", say: ["{faint}", "{black} out", "{pass} out"] },
+  { id: "fainting", say: ["{faint}", "{black} out", "{pass} out"], forms: ["fainted", "fainting"] },
   { id: "nausea", say: ["nausea", "nauseous", "{feel} sick", "queasy"] },
-  { id: "vomiting", say: ["{vomit}", "{throw} up", "been sick", "was sick"] },
+  { id: "vomiting", say: ["{vomit}", "{throw} up", "been sick", "was sick"], forms: ["vomiting", "vomited"] },
   { id: "dizziness", say: ["dizzy", "dizziness", "light headed", "lightheaded", "light-headed"] },
-  { id: "bloating", say: ["{bloat}"] },
+  { id: "bloating", say: ["{bloat}"], forms: ["bloated", "bloating"] },
   { id: "palpitations", say: ["palpitation", "palpitations", "racing heart", "heart racing", "heart was racing", "heart pounding"] },
   { id: "brain-fog", say: ["brain fog", "foggy"] },
   { id: "diarrhoea", say: ["diarrhoea", "diarrhea"] },
@@ -123,6 +123,9 @@ export const SYMPTOM_TERMS: { id: string; say: string[] }[] = [
   { id: "light-sensitivity", say: ["sensitive to light", "light sensitivity"] },
   { id: "frequent-urination", say: ["pee a lot", "peeing a lot", "pee often", "peeing often", "pee loads", "peeing loads", "needing to pee"] },
 ];
+
+/** Words for the headache diary, which the fuzzy pass also listens for ("migrane"). */
+export const HEADACHE_WORDS = ["headache", "migraine"];
 
 /** Foods people name. Plurals are made from these (see `plural`), so "sandwich" also covers "sandwiches". */
 export const FOOD_WORDS = [

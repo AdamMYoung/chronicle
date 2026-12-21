@@ -194,5 +194,17 @@
   {"say":"took ibuprofen at 8am and a coffee at 2pm","drafts":[{"tracker":"medication","values":{"kind":"otc","name":"Ibuprofen"},"at":"08:00","asks":[]},{"tracker":"drink","values":{"amount":300,"type":"coffee"},"at":"14:00","asks":[]}]},
   {"say":"headache about a 6 half an hour ago","drafts":[{"tracker":"headache","values":{"severity":6},"at":"15:00","asks":[]}]},
   {"say":"took ibuprofen 3 days ago","drafts":[{"tracker":"medication","values":{"kind":"otc","name":"Ibuprofen"},"at":"-3d 12:00","asks":[]}]},
-  {"say":"took ibuprofen tomorrow","drafts":[{"tracker":"medication","values":{"kind":"otc","name":"Ibuprofen"},"asks":[]}]}
+  {"say":"took ibuprofen tomorrow","drafts":[{"tracker":"medication","values":{"kind":"otc","name":"Ibuprofen"},"asks":[]}]},
+  {"say":"took ibuprophen","drafts":[{"tracker":"medication","values":{},"hint":{"suggestField":"name","suggestValue":"Ibuprofen","suggestLabel":"ibuprofen"},"asks":["name"]}]},
+  {"say":"took some coco damol this morning","drafts":[{"tracker":"medication","values":{},"at":"09:00","hint":{"suggestField":"name","suggestValue":"Co-codamol","suggestLabel":"co-codamol"},"asks":["name"]}]},
+  {"say":"took two nap rocks in","drafts":[{"tracker":"medication","values":{},"hint":{"suggestField":"name","suggestValue":"Naproxen","suggestLabel":"naproxen"},"asks":["name"]}]},
+  {"say":"popped a parasetamol 500mg","drafts":[{"tracker":"medication","values":{"dose":"500mg"},"hint":{"suggestField":"name","suggestValue":"Paracetamol","suggestLabel":"paracetamol"},"asks":["name"]}]},
+  {"say":"took my gabapentine at 8am","drafts":[{"tracker":"medication","values":{},"at":"08:00","hint":{"suggestField":"name","suggestValue":"Gabapentin","suggestLabel":"gabapentin"},"asks":["name"]}]},
+  {"say":"I've got a migrane, about a 6","drafts":[{"tracker":"headache","values":{"severity":6},"hint":{"suggestField":"confirm","suggestValue":"migraine","suggestLabel":"migraine"},"asks":["confirm"]}]},
+  {"say":"feeling nauseus, about a 4","drafts":[{"tracker":"symptom","values":{"severity":4},"hint":{"suggestField":"symptoms","suggestValue":"nausea","suggestLabel":"nauseous"},"asks":["symptoms"]}]},
+  {"say":"dizzyness when I stand up, 5","drafts":[{"tracker":"symptom","values":{"severity":5},"hint":{"suggestField":"symptoms","suggestValue":"dizziness","suggestLabel":"dizziness"},"asks":["symptoms"]}]},
+  {"say":"I didn't take my ibuprophen","drafts":[]},
+  {"say":"took ibuprofen","drafts":[{"tracker":"medication","values":{"kind":"otc","name":"Ibuprofen"},"asks":[]}]},
+  {"say":"mornings are my worst time","drafts":[]},
+  {"say":"I sat down for ten minutes and rested","drafts":[]}
 ]

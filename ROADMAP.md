@@ -30,7 +30,8 @@ This plan comes from research into what UK doctors ask people with chronic illne
 - History keeps the selected diaries across reloads and visits (on the device only)
 - Shorter forms: optional fields sit under "More details", time defaults to now, notes are one tap away
 - SEO: canonical addresses, Open Graph and Twitter tags, JSON-LD on condition and guide pages, sitemap and robots, `noindex` on private screens
-- Say or type what to log: rule-based parsing (no AI, on device), several diaries from one sentence, pre-filled forms, follow-up questions, browser speech to text with typing as the fallback
+- Say or type what to log: rule-based parsing (no AI, on device) with chrono-node for times, compromise for words and negation, and fuse.js for speech-recognition mangling (always asked as "Did you mean ...?", never filled in silently); several diaries from one sentence, pre-filled forms, follow-up questions, browser speech to text with typing as the fallback
+- Voice parser checks: a committed per-case snapshot (`npm run voice:snapshot`), a held-out set that is never tuned against, and a "Copy what I said" button when nothing is understood (nothing is sent)
 - One-tap logging for medicines and drinks, "start from a recent entry" on other diaries, and time shortcuts
 
 ## Next

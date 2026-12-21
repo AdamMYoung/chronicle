@@ -137,6 +137,50 @@ describe("follow-up questions", () => {
   });
 });
 
+describe("did you mean", () => {
+  const now = EVAL_NOW();
+  it("never fills in a guessed medicine: it asks, and a yes fills it in", () => {
+    let drafts = parseUtterance("took coco damol", now);
+    expect(drafts[0].values.name).toBeUndefined();
+    const q = nextQuestion(drafts)!;
+    expect(q.question).toEqual({ field: "name", ask: "Did you mean co-codamol? Say yes, or tell me what it was.", suggest: "co-codamol" });
+    drafts = answerAll(drafts, q.draft, "name", "yes please");
+    expect(drafts[0].values.name).toBe("Co-codamol");
+    expect(drafts[0].hint).toBeUndefined();
+    expect(nextQuestion(drafts)).toBeNull();
+  });
+  it("takes a different answer as typed, and a no as a plain question again", () => {
+    const [d] = parseUtterance("took ibuprophen", now);
+    expect(answerQuestion(d, "name", "Naproxen").values.name).toBe("Naproxen");
+    const no = answerQuestion(d, "name", "no");
+    expect(no.values.name).toBeUndefined();
+    expect(questionsFor(no)[0].ask).toBe("Which medicine was it?");
+  });
+  it("a bare yes or no is not the name of a medicine", () => {
+    const [d] = parseUtterance("took my tablets", now);
+    expect(answerQuestion(d, "name", "yes")).toBe(d);
+  });
+  it("confirms a symptom guess into the symptom list", () => {
+    let drafts = parseUtterance("dizzyness when I stand up, 5", now);
+    expect(drafts[0].values.symptoms).toBeUndefined();
+    drafts = answerAll(drafts, drafts[0], "symptoms", "yes");
+    expect(drafts[0].values.symptoms).toEqual(["dizziness"]);
+    expect(drafts[0].values.severity).toBe(5);
+  });
+  it("confirms or refuses a headache heard as migrane", () => {
+    const [d] = parseUtterance("I've got a migrane, about a 6", now);
+    expect(questionsFor(d)).toEqual([{ field: "confirm", ask: "Did you mean a migraine? Say yes or no.", suggest: "migraine" }]);
+    expect(questionsFor(answerQuestion(d, "confirm", "yes"))).toEqual([]);
+    expect(questionsFor(answerQuestion(d, "confirm", "no"))).toEqual([]);
+    expect(answerQuestion(d, "confirm", "no").hint?.rejected).toBe("1");
+  });
+  it("leaves words alone that only look a little like a medicine", () => {
+    for (const s of ["mornings are my worst time", "the nap rocks in the sun", "took the dog out", "feeling a bit sore after the gym"]) {
+      expect(parseUtterance(s, now).filter((d) => d.hint?.suggestField), s).toEqual([]);
+    }
+  });
+});
+
 describe("stays on the device", () => {
   it("the parser never uses the network", async () => {
     const { readFileSync, readdirSync } = await import("node:fs");

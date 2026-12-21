@@ -51,6 +51,13 @@ function Question({ engine, drafts, onAnswer }: { engine: Engine; drafts: Draft[
           <span className="block text-sm font-normal text-muted-foreground">For your {TRACKER_MAP[draft.tracker].short.toLowerCase()} entry. You can also fill it in on the form below.</span>
         </span>
       </p>
+      {question.suggest && (
+        <div>
+          <Button type="button" size="lg" className="h-11 text-base" onClick={() => onAnswer(draft, question.field, "yes")}>
+            Yes, {question.suggest}
+          </Button>
+        </div>
+      )}
       <div className="flex gap-2">
         <input
           value={text}
@@ -58,7 +65,7 @@ function Question({ engine, drafts, onAnswer }: { engine: Engine; drafts: Draft[
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), submit())}
           className="h-11 min-w-0 flex-1 rounded-lg border bg-background px-3 text-base"
           aria-label="Your answer"
-          placeholder="Type your answer"
+          placeholder={question.suggest ? "Or type what it was" : "Type your answer"}
         />
         {speech.supported && (
           <Button type="button" variant="outline" size="lg" className="h-11" onClick={speech.listening ? speech.stop : speech.start} aria-label={speech.listening ? "Stop listening" : "Answer by voice"}>
@@ -106,7 +113,7 @@ export default function VoicePage() {
       toast.error("Couldn't copy. You can select the text above and copy it yourself.");
     }
   };
-  const open = (drafts ?? []).filter((d) => !done[d.id]);
+  const open = (drafts ?? []).filter((d) => !done[d.id] && !d.hint?.rejected);
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -193,6 +200,7 @@ export default function VoicePage() {
               />
               {drafts.map((d) => {
                 const tracker = TRACKER_MAP[d.tracker];
+                if (d.hint?.rejected) return null;
                 if (done[d.id]) {
                   return (
                     <p key={d.id} className="flex items-center gap-2 rounded-xl border bg-card p-3 text-sm">
