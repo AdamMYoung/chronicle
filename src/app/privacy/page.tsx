@@ -43,6 +43,20 @@ const sections: LegalSection[] = [
     ],
   },
   {
+    heading: "Speaking to Chronicle",
+    body: [
+      <>
+        The &ldquo;Say or type what to log&rdquo; page can listen to you if you tap the microphone button and allow it. Chronicle itself never records, stores or
+        sends your voice. Your browser turns the sound into text, and Chronicle then works out what you mean on your device using simple rules, not AI.
+      </>,
+      <>
+        Some browsers (Chrome and Edge, for example) send the sound to their maker&apos;s own speech service to do that, and that service&apos;s privacy policy
+        applies. Where your browser can do it on the device, Chronicle asks it to. If you&apos;d rather nothing leaves your device, type instead: typed text isn&apos;t
+        sent anywhere. The microphone stays off until you tap the button.
+      </>,
+    ],
+  },
+  {
     heading: "Backups and sync",
     body: [
       <>Backups are optional. There are two ways to make one:</>,

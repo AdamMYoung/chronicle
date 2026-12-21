@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, FileText, Lightbulb, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, FileText, Lightbulb, Mic, ShieldCheck, X } from "lucide-react";
 import { useEntries, useMeta } from "@/hooks/use-data";
 import { todayKey, shiftDay, severityOf } from "@/lib/format";
 import { getTracker } from "@/lib/trackers";
@@ -104,6 +104,14 @@ export default function TodayPage() {
       </section>
 
       <section className="mb-8">
+        <Link href="/voice/" className="group mb-4 flex items-center gap-3 rounded-2xl border bg-card p-4 hover:bg-accent">
+          <Mic className="size-5 text-primary" />
+          <span className="flex-1">
+            <span className="block font-medium">Say or type what to log</span>
+            <span className="block text-sm text-muted-foreground">&ldquo;Slept 6 hours, napped twice for 20 minutes&rdquo;. It fills in the forms for you to check.</span>
+          </span>
+          <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+        </Link>
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Quick log</h2>
         <div className="grid grid-cols-3 gap-2 lg:grid-cols-4">
           {trackers.map((t) => (

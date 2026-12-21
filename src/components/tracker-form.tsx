@@ -191,18 +191,40 @@ function FieldBlock({ field, values, set, recent }: { field: Field; values: Valu
   );
 }
 
-export function TrackerForm({ tracker, entry, initialAllDay }: { tracker: Tracker; entry?: Entry; initialAllDay?: boolean }) {
+export interface FormStart {
+  values: Values;
+  at?: string;
+  allDay?: boolean;
+}
+
+/**
+ * `start` pre-fills a new entry (the voice logger uses it). With `onSaved`, the
+ * form stays where it is after saving instead of going back to Today.
+ */
+export function TrackerForm({
+  tracker,
+  entry,
+  initialAllDay,
+  start,
+  onSaved,
+}: {
+  tracker: Tracker;
+  entry?: Entry;
+  initialAllDay?: boolean;
+  start?: FormStart;
+  onSaved?: (saved: Entry) => void;
+}) {
   const router = useRouter();
-  const [values, setValues] = useState<Values>(entry?.values ?? {});
-  const [at, setAt] = useState(() => toLocalInput(entry?.at ?? new Date().toISOString()));
-  const [allDay, setAllDay] = useState(() => tracker.allDay === "always" || (tracker.allDay === "optional" && (entry ? !!entry.allDay : !!initialAllDay)));
+  const [values, setValues] = useState<Values>(entry?.values ?? start?.values ?? {});
+  const [at, setAt] = useState(() => toLocalInput(entry?.at ?? start?.at ?? new Date().toISOString()));
+  const [allDay, setAllDay] = useState(() => tracker.allDay === "always" || (tracker.allDay === "optional" && (entry ? !!entry.allDay : !!(initialAllDay ?? start?.allDay))));
   const [note, setNote] = useState(entry?.note ?? "");
   const [saving, setSaving] = useState(false);
   // Progressive disclosure: the time, optional details and the note stay
   // tucked away until wanted, unless an entry being edited already uses them.
-  const [whenOpen, setWhenOpen] = useState(!!entry);
+  const [whenOpen, setWhenOpen] = useState(!!entry || !!start?.at);
   const moreFields = tracker.fields.filter((f) => f.more);
-  const [moreOpen, setMoreOpen] = useState(() => moreFields.some((f) => hasValue(entry?.values[f.id])));
+  const [moreOpen, setMoreOpen] = useState(() => moreFields.some((f) => hasValue((entry?.values ?? start?.values)?.[f.id])));
   const [noteOpen, setNoteOpen] = useState(!!entry?.note);
   const recent = useRecentSymptoms();
 
@@ -224,10 +246,12 @@ export function TrackerForm({ tracker, entry, initialAllDay }: { tracker: Tracke
       for (const f of tracker.fields) if (visible(f, values) && !isEmpty(values[f.id])) clean[f.id] = values[f.id];
       // An all-day entry sits at midday, so it stays on the right day in any timezone.
       const when = allDay ? new Date(`${at.slice(0, 10)}T12:00`) : new Date(at);
-      await saveEntry({ id: entry?.id, type: tracker.id, at: when.toISOString(), values: clean, allDay, note });
+      const saved = await saveEntry({ id: entry?.id, type: tracker.id, at: when.toISOString(), values: clean, allDay, note });
       scheduleAutoSync();
       toast.success(entry ? "Entry updated" : `${tracker.short} logged`);
-      if (another) {
+      if (onSaved) {
+        onSaved(saved);
+      } else if (another) {
         setValues({});
         setNote("");
         setNoteOpen(false);
@@ -251,7 +275,7 @@ export function TrackerForm({ tracker, entry, initialAllDay }: { tracker: Tracke
         save();
       }}
     >
-      {!entry && (
+      {!entry && !start && (
         <QuickRepeat
           tracker={tracker}
           onFill={(v) => {
@@ -349,7 +373,7 @@ export function TrackerForm({ tracker, entry, initialAllDay }: { tracker: Tracke
         <Button type="submit" size="lg" className="h-11 flex-1 px-6 text-base sm:flex-none" disabled={saving}>
           {entry ? "Save changes" : "Save"}
         </Button>
-        {!entry && (
+        {!entry && !onSaved && (
           <Button type="button" size="lg" variant="outline" className="h-11 px-4 text-base" disabled={saving} onClick={() => save(true)}>
             Save & add another
           </Button>

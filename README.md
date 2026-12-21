@@ -62,6 +62,8 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 
 **Quick logging.** Water, coffee and tea are one tap on the Today page, with today's totals. Medicines and other drinks you've logged before can be logged again in one tap too, with an Undo. Other diaries offer "start from a recent entry" to fill in the form with what you usually log (meals, headache pattern, sleep times), and every form has time shortcuts (now, 30 minutes ago, yesterday).
 
+**Say or type what to log.** The *Say or type what to log* page (linked from Today and Log) takes a sentence such as "slept 6 hours, napped twice for 20 minutes" or "bad headache on the left side about a 7, took ibuprofen". It works out which diaries are involved (several at once is fine), pre-fills each normal form for you to check and save, and asks short follow-up questions for anything a form needs that wasn't said. It uses plain rules (keyword lists, regular expressions, number and time parsing), **not** an AI model or any remote service: the parsing runs on the device and typed text never leaves it. Speech to text uses the browser's own `SpeechRecognition`; where that doesn't exist the microphone button is hidden and typing still works. Note that some browsers (Chrome, Edge) send the audio to their maker's speech service to transcribe it. Chronicle asks for on-device recognition where offered, and says so on the page and in the privacy policy. Not covered: the lying and standing heart rate diary.
+
 **Body map and head map.** Tap where it hurts on a front and back body, or on a face and the back of the head. Left and right are recorded, so one-sided headaches and pain patterns show clearly. Insights and the GP report turn them into heat maps.
 
 **Ways to see your data**
@@ -107,6 +109,7 @@ npm run preview      # serves ./out
 | `npm run preview` | Serve the built `out/` folder locally |
 | `npm run lint` | Run ESLint |
 | `npm test` | Run the unit tests (Vitest) |
+| `npm run voice:eval` | Print how accurately the voice parser reads the table of spoken examples, per diary |
 | `npm run typecheck` | Type-check the project (run `npx next typegen` once first) |
 | `npm run check:links` | Check every NHS, NICE and charity link still works |
 
@@ -184,6 +187,8 @@ src/
     insights.ts        on-device analysis
     migrations.ts      upgrades for older stored entries (tested)
     history-view.ts    remembers the History filter
+    voice/             voice logging: numbers.ts, lexicon.ts, parse.ts, and the
+                       spoken examples (cases.ts) used by the tests and `voice:eval`
     seo.ts, site.ts    page metadata helpers and the site address
     db.ts              IndexedDB schema
     sync/              backup files, encryption, Google Drive
@@ -199,6 +204,8 @@ docs/screenshots/
 **A new condition:** add an entry to `CONDITIONS` in `src/lib/conditions.ts`. Every condition needs at least one NHS link. Write the summary in your own words, keep it short and plain, and only include facts the linked pages support. Then run `npm run check:links`.
 
 **Fields can be optional detail.** Add `more: true` to a field to put it under "More details". A diary can also set `allDay` (`"optional"` adds an All day switch, `"always"` means the entry is for a day, not a time).
+
+**Teaching the voice logger a word:** add it to `src/lib/voice/lexicon.ts` (or the extractor for that diary in `parse.ts`), then add an example to `src/lib/voice/cases.ts` and run `npm run voice:eval`.
 
 **Ids are stored in people's data.** Don't rename a diary, field, option, symptom or body-map region id once it has been released.
 
