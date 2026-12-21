@@ -12,7 +12,8 @@ import { TRACKER_MAP, type Field, type TrackerId } from "../trackers";
 import {
   BODY_PARTS, DRINK_CONTAINERS, DRINK_TYPES, DRUGS, FOODS, FOOD_CONTAINS, HEAD_PARTS, POSITIVE_WORDS, SEVERITY_WORDS, SYMPTOM_TERMS, VOLUME_UNITS,
 } from "./lexicon";
-import { ALL_DAY, durationsMin, findScore, findTime, normalise, scoreAfter, wordScore, type TimeHit } from "./numbers";
+import { ALL_DAY, durationsMin, findScore, normalise, scoreAfter, wordScore } from "./numbers";
+import { findTime, findTimes, type TimeHit } from "./times";
 
 export interface Draft {
   id: string;
@@ -519,12 +520,8 @@ export function parseUtterance(raw: string, now: Date = new Date()): Draft[] {
   const allDay = ALL_DAY.test(text);
   const eatVerb = EAT_VERB.test(text);
   // A time said once applies to everything said; with two different ones it only applies to its own clause.
-  const times = new Set<string>();
-  const found = findTime(text, now);
-  if (found) times.add(found.phrase);
-  const rest = found ? text.replace(found.phrase, " ") : text;
-  const more = found ? findTime(rest, now) : null;
-  const globalTime = found && !more ? found : null;
+  const hits = findTimes(text, now);
+  const globalTime = hits.length && new Set(hits.map((h) => h.at.getTime())).size === 1 ? hits[0] : null;
 
   const ctxFor = (clause: string): Ctx => ({ now, time: findTime(clause, now) ?? globalTime, allDay, eatVerb });
   const parts = clauses(text);

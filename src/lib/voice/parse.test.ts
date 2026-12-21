@@ -48,6 +48,42 @@ describe("times", () => {
     expect(y.getDate()).toBe(9);
     expect(y.getHours()).toBe(9);
   });
+  it("keeps Chronicle's meanings for part-of-day words", () => {
+    const hm = (s: string) => {
+      const a = at(s);
+      return a ? `${new Date(a).getDate()} ${String(new Date(a).getHours()).padStart(2, "0")}:${String(new Date(a).getMinutes()).padStart(2, "0")}` : a;
+    };
+    expect(hm("took ibuprofen this morning")).toBe("10 09:00");
+    expect(hm("took ibuprofen yesterday afternoon")).toBe("9 15:00");
+    expect(hm("took ibuprofen yesterday morning")).toBe("9 09:00");
+    expect(hm("took ibuprofen last night")).toBe("9 22:00");
+    expect(hm("took ibuprofen this evening")).toBe("10 15:30");
+    expect(hm("took ibuprofen for breakfast")).toBe("10 08:00");
+    expect(hm("took ibuprofen yesterday")).toBe("9 12:00");
+    expect(hm("took ibuprofen 2 days ago")).toBe("8 12:00");
+    expect(hm("took ibuprofen on monday")).toBe("9 12:00");
+    expect(hm("took ibuprofen on friday")).toBe("6 12:00");
+  });
+  it("settles a bare hour as the most recent one that is not in the future", () => {
+    const h = (s: string) => new Date(at(s)!).getHours();
+    expect(h("took ibuprofen at half past 8")).toBe(8);
+    expect(h("took ibuprofen at quarter to 3")).toBe(14);
+    expect(h("took ibuprofen at 8 oclock this evening")).toBe(20);
+    expect(h("took ibuprofen this morning at 7 oclock")).toBe(7);
+  });
+  it("does not take a stray number or a word like may or sat for a time", () => {
+    expect(at("took ibuprofen at 7 out of 10")).toBeUndefined();
+    expect(at("I may have had a headache, I sat down")).toBeUndefined();
+    expect(at("took ibuprofen tomorrow")).toBeUndefined();
+    expect(at("took ibuprofen in 2 hours")).toBeUndefined();
+  });
+  it("one stated time applies to the whole utterance, two apply per clause", () => {
+    const [a, b] = parseUtterance("took ibuprofen and had a coffee at 8am", now);
+    expect(a.at).toBe(b.at);
+    const [c, d] = parseUtterance("took ibuprofen at 8am and had a coffee at 2pm", now);
+    expect(new Date(c.at!).getHours()).toBe(8);
+    expect(new Date(d.at!).getHours()).toBe(14);
+  });
   it("leaves the time out when none was said, so the form uses now", () => {
     expect(at("took ibuprofen")).toBeUndefined();
   });
@@ -108,7 +144,7 @@ describe("stays on the device", () => {
   it("the parser never uses the network", async () => {
     const { readFileSync, readdirSync } = await import("node:fs");
     const dir = new URL(".", import.meta.url);
-    for (const f of readdirSync(dir).filter((n) => /^(parse|numbers|lexicon)\.ts$/.test(n))) {
+    for (const f of readdirSync(dir).filter((n) => n.endsWith(".ts") && !/\.test\.ts$|^cases/.test(n))) {
       const src = readFileSync(new URL(f, dir), "utf8");
       expect(src, f).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|https?:\/\//);
     }
