@@ -1,16 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import { Check, CircleHelp, Loader2, Mic, Square, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, CircleHelp, Copy, Loader2, Mic, Square, X } from "lucide-react";
+import { toast } from "sonner";
 import { TRACKER_MAP } from "@/lib/trackers";
 import { summarise } from "@/lib/format";
-import { answerAll, nextQuestion, parseUtterance, type Draft } from "@/lib/voice/parse";
+import type { Draft } from "@/lib/voice/engine";
 import type { Entry } from "@/lib/db";
 import { useSpeech } from "@/hooks/use-speech";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { TrackerForm } from "@/components/tracker-form";
 import { PageHeader, TrackerIcon } from "@/components/tracker-ui";
+import { Mail } from "@/components/legal-page";
+
+/** The parser is loaded when the page opens, not with the rest of the app. */
+type Engine = typeof import("@/lib/voice/engine");
 
 const EXAMPLES = [
   "Had two coffees and a glass of water this morning",
@@ -26,8 +31,8 @@ function describe(d: Draft) {
   return summarise(fake) || t.description;
 }
 
-function Question({ drafts, onAnswer }: { drafts: Draft[]; onAnswer: (draft: Draft, field: string, text: string) => void }) {
-  const next = nextQuestion(drafts);
+function Question({ engine, drafts, onAnswer }: { engine: Engine; drafts: Draft[]; onAnswer: (draft: Draft, field: string, text: string) => void }) {
+  const next = engine.nextQuestion(drafts);
   const [text, setText] = useState("");
   const speech = useSpeech((t) => setText(t));
   if (!next) return null;
@@ -74,12 +79,32 @@ export default function VoicePage() {
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [version, setVersion] = useState<Record<string, number>>({});
+  const [said, setSaid] = useState("");
+  const [engine, setEngine] = useState<Engine | null>(null);
   const speech = useSpeech((t) => setText(t));
 
+  useEffect(() => {
+    let live = true;
+    void import("@/lib/voice/engine").then((e) => live && setEngine(e));
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const run = () => {
+    if (!engine) return;
     setDone({});
     setVersion({});
-    setDrafts(parseUtterance(text));
+    setSaid(text);
+    setDrafts(engine.parseUtterance(text));
+  };
+  const copySaid = async () => {
+    try {
+      await navigator.clipboard.writeText(said);
+      toast.success("Copied. Nothing has been sent.");
+    } catch {
+      toast.error("Couldn't copy. You can select the text above and copy it yourself.");
+    }
   };
   const open = (drafts ?? []).filter((d) => !done[d.id]);
 
@@ -115,8 +140,8 @@ export default function VoicePage() {
               )}
             </Button>
           )}
-          <Button type="button" size="lg" className="h-11 text-base" onClick={run} disabled={!text.trim() || speech.listening}>
-            Fill in the forms
+          <Button type="button" size="lg" className="h-11 text-base" onClick={run} disabled={!engine || !text.trim() || speech.listening}>
+            {engine ? "Fill in the forms" : "Getting ready…"}
           </Button>
         </div>
         {speech.error && <p className="text-sm text-destructive">{speech.error}</p>}
@@ -137,9 +162,19 @@ export default function VoicePage() {
       {drafts && (
         <div className="mt-8 grid gap-6">
           {drafts.length === 0 ? (
-            <p className="rounded-2xl border border-dashed p-6 text-muted-foreground">
-              I couldn&apos;t find anything to log in that. Try saying what happened and how bad it was, like &ldquo;headache, about a 6&rdquo;, or pick a diary from the Log page.
-            </p>
+            <div className="grid gap-3 rounded-2xl border border-dashed p-6 text-muted-foreground">
+              <p>
+                I couldn&apos;t find anything to log in that. Try saying what happened and how bad it was, like &ldquo;headache, about a 6&rdquo;, or pick a diary from the Log page.
+              </p>
+              <p className="text-sm">
+                If you think it should have worked, you can copy what you said and email it to <Mail />. Remove anything you would rather not share first. Nothing is sent or stored unless you send it yourself.
+              </p>
+              <div>
+                <Button type="button" variant="outline" className="h-11 text-base" onClick={copySaid}>
+                  <Copy /> Copy what I said
+                </Button>
+              </div>
+            </div>
           ) : (
             <>
               <h2 className="text-lg font-semibold">
@@ -147,10 +182,11 @@ export default function VoicePage() {
                 {open.length !== drafts.length && <span className="font-normal text-muted-foreground"> · {drafts.length - open.length} saved or skipped</span>}
               </h2>
               <Question
-                key={nextQuestion(open)?.question.field + (nextQuestion(open)?.draft.id ?? "")}
+                key={engine?.nextQuestion(open)?.question.field + (engine?.nextQuestion(open)?.draft.id ?? "")}
+                engine={engine!}
                 drafts={open}
                 onAnswer={(draft, field, answer) => {
-                  const updated = answerAll(drafts, draft, field, answer);
+                  const updated = engine!.answerAll(drafts, draft, field, answer);
                   setDrafts(updated);
                   setVersion((v) => Object.fromEntries(updated.map((d) => [d.id, (v[d.id] ?? 0) + (d !== drafts.find((x) => x.id === d.id) ? 1 : 0)])));
                 }}

@@ -95,29 +95,33 @@ const DRUG_LIST: DrugEntry[] = [
 const alternatives = (words: string[]) => [...words].sort((a, b) => b.length - a.length).flatMap((w) => [w, plural(w)]).map((w) => w.replace(/[-]/g, "-?").replace(/ /g, "\\s?")).join("|");
 export const DRUGS: (DrugEntry & { re: string })[] = DRUG_LIST.map((d) => ({ ...d, re: alternatives(d.words) }));
 
-export const SYMPTOM_TERMS: [RegExp, string][] = [
-  [/\bchest pain\b|\bpain in my chest\b|\btight chest\b|\bchest tightness\b/, "chest-pain"],
-  [/\bfaint(?:ed|ing)?\b|\bblack(?:ed)? out\b|\bpassed out\b/, "fainting"],
-  [/\bnausea\b|\bnauseous\b|\bfeel(?:ing)? sick\b|\bfelt sick\b|\bqueasy\b/, "nausea"],
-  [/\bvomit(?:ed|ing)?\b|\bthrew up\b|\bthrowing up\b|\bbeen sick\b|\bwas sick\b/, "vomiting"],
-  [/\bdizz(?:y|iness)\b|\blight-?headed\b/, "dizziness"],
-  [/\bbloat(?:ed|ing)\b/, "bloating"],
-  [/\bpalpitations?\b|\bracing heart\b|\bheart (?:was )?racing\b|\bheart pounding\b/, "palpitations"],
-  [/\bbrain fog\b|\bfoggy\b/, "brain-fog"],
-  [/\bdiarrh?oea\b/, "diarrhoea"],
-  [/\bconstipat(?:ed|ion)\b/, "constipation"],
-  [/\bheartburn\b|\breflux\b|\bindigestion\b/, "reflux"],
-  [/\bbreathless(?:ness)?\b|\bshort of breath\b|\bshortness of breath\b/, "breathlessness"],
-  [/\bnumb(?:ness)?\b|\btingling\b|\bpinsandneedles\b/, "numbness-tingling"],
-  [/\bfever\b|\bhigh temperature\b|\bfeverish\b/, "fever"],
-  [/\bnight sweats?\b/, "night-sweats"],
-  [/\brash\b/, "rash"],
-  [/\bwind\b|\bgassy\b/, "wind"],
-  [/\bjoint pain\b|\bachy joints\b/, "joint-pain"],
-  [/\bmuscle (?:pain|aches?)\b|\bachy muscles\b/, "muscle-pain"],
-  [/\bhot flush(?:es)?\b/, "hot-flushes"],
-  [/\bsensitive to light\b|\blight sensitivity\b/, "light-sensitivity"],
-  [/\bpee(?:ing)? (?:a lot|often|loads)\b|\bneeding to pee\b/, "frequent-urination"],
+/**
+ * Symptoms by what people say. Each phrase is a compromise match: `{faint}` is any form of
+ * the verb ("fainted", "fainting"), several words are matched in order, `(a|b)` is either.
+ */
+export const SYMPTOM_TERMS: { id: string; say: string[] }[] = [
+  { id: "chest-pain", say: ["chest pain", "pain in my chest", "tight chest", "chest tightness"] },
+  { id: "fainting", say: ["{faint}", "{black} out", "{pass} out"] },
+  { id: "nausea", say: ["nausea", "nauseous", "{feel} sick", "queasy"] },
+  { id: "vomiting", say: ["{vomit}", "{throw} up", "been sick", "was sick"] },
+  { id: "dizziness", say: ["dizzy", "dizziness", "light headed", "lightheaded", "light-headed"] },
+  { id: "bloating", say: ["{bloat}"] },
+  { id: "palpitations", say: ["palpitation", "palpitations", "racing heart", "heart racing", "heart was racing", "heart pounding"] },
+  { id: "brain-fog", say: ["brain fog", "foggy"] },
+  { id: "diarrhoea", say: ["diarrhoea", "diarrhea"] },
+  { id: "constipation", say: ["constipated", "constipation"] },
+  { id: "reflux", say: ["heartburn", "reflux", "indigestion"] },
+  { id: "breathlessness", say: ["breathless", "breathlessness", "short of breath", "shortness of breath"] },
+  { id: "numbness-tingling", say: ["numb", "numbness", "tingling", "pinsandneedles"] },
+  { id: "fever", say: ["fever", "high temperature", "feverish"] },
+  { id: "night-sweats", say: ["night sweat", "night sweats"] },
+  { id: "rash", say: ["rash"] },
+  { id: "wind", say: ["wind", "gassy"] },
+  { id: "joint-pain", say: ["joint pain", "achy joints"] },
+  { id: "muscle-pain", say: ["muscle pain", "muscle aches", "muscle ache", "achy muscles"] },
+  { id: "hot-flushes", say: ["hot flush", "hot flushes"] },
+  { id: "light-sensitivity", say: ["sensitive to light", "light sensitivity"] },
+  { id: "frequent-urination", say: ["pee a lot", "peeing a lot", "pee often", "peeing often", "pee loads", "peeing loads", "needing to pee"] },
 ];
 
 /** Foods people name. Plurals are made from these (see `plural`), so "sandwich" also covers "sandwiches". */

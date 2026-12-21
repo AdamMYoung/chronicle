@@ -37,7 +37,6 @@ export interface Question {
 type Part = Omit<Draft, "id" | "source">;
 type Ctx = { now: Date; time: TimeHit | null; allDay?: boolean; eatVerb?: boolean };
 
-const NEGATED = /\b(?:no|not|never|without|didn't|did not|haven't|have not|hardly any|barely|cut out|avoid(?:ing|ed)?|stopped|skipped|skip)\s+(?:\w+\s+){0,2}$/;
 
 /* ---------- Drinks ---------- */
 
@@ -400,8 +399,14 @@ function recap(t: string): Part[] {
 
 /* ---------- Symptoms, food, bowel, bladder, period, appointments ---------- */
 
+/** Every symptom named in the text, in the order of the lexicon. */
+function symptomIds(t: string): string[] {
+  const doc = parsed(t);
+  return SYMPTOM_TERMS.filter((s) => doc.has(`(${s.say.join("|")})`)).map((s) => s.id);
+}
+
 function symptoms(t: string, ctx: Ctx): Part[] {
-  const ids = SYMPTOM_TERMS.filter(([re]) => re.test(t)).map(([, id]) => id);
+  const ids = symptomIds(t);
   if (!ids.length) return [];
   if (ids.includes("diarrhoea") && /\b(?:poo|stool|toilet|loo|bowel)\b/.test(t)) return [];
   if (ids.includes("constipation") && /\b(?:poo|stool|toilet|loo|bowel)\b/.test(t)) return [];
@@ -712,7 +717,7 @@ export function answerQuestion(d: Draft, field: string, answer: string): Draft {
       value = bristolFrom(t) ?? (/^\s*([1-7])\s*$/.test(t) ? Number(t) : undefined);
       break;
     case "symptoms": {
-      const ids = SYMPTOM_TERMS.filter(([re]) => re.test(t)).map(([, id]) => id);
+      const ids = symptomIds(t);
       value = ids.length ? ids : undefined;
       break;
     }
