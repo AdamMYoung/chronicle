@@ -84,3 +84,53 @@ export function evaluate(cases: Case[] = CASES) {
     negatives: { total: negatives.length, clean: negatives.filter((r) => r.extras.length === 0).length },
   };
 }
+
+const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
+
+/** A printable report: per-diary accuracy, then every case that did not come out as expected. */
+export function formatReport(title: string, report: ReturnType<typeof evaluate>) {
+  const lines = ["", title, "diary          expected  correct  accuracy  false+"];
+  let exp = 0;
+  let ok = 0;
+  for (const s of report.scores) {
+    exp += s.expected;
+    ok += s.correct;
+    lines.push(`${s.diary.padEnd(14)} ${String(s.expected).padStart(8)} ${String(s.correct).padStart(8)} ${pct(s.correct, s.expected).padStart(9)} ${String(s.falsePositives).padStart(7)}`);
+  }
+  lines.push(`${"all".padEnd(14)} ${String(exp).padStart(8)} ${String(ok).padStart(8)} ${pct(ok, exp).padStart(9)}`);
+  lines.push(`negative cases with nothing logged: ${report.negatives.clean}/${report.negatives.total}`);
+  const misses = report.results.flatMap((r) => [
+    ...r.matches.filter((m) => !m.ok).map((m) => `  MISS  "${r.case.say}" -> ${m.expected.tracker}: ${m.why}`),
+    ...r.extras.map((x) => `  EXTRA "${r.case.say}" -> ${x.tracker} ${JSON.stringify(x.values)}`),
+  ]);
+  lines.push(misses.length ? "" : "All cases came out as expected.", ...(misses.length ? ["Not as expected:", ...misses] : []));
+  return { text: lines.join("\n"), expected: exp, correct: ok };
+}
+
+/* ---------- Snapshot of every parse ---------- */
+
+const dayLabel = (d: Date, now: Date) => {
+  const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
+  return days === 0 ? "" : `${days > 0 ? "+" : ""}${days}d `;
+};
+
+/**
+ * Every case's full parse as one JSON line per case, so a parser change shows
+ * in the git diff as exactly the utterances it changed. Times are local
+ * "HH:MM" (with a day offset from the fixed EVAL_NOW when not today).
+ */
+export function snapshotOf(cases: Case[]): string {
+  const now = EVAL_NOW();
+  const rows = cases.map((c) => {
+    const drafts = parseUtterance(c.say, now).map((d) => ({
+      tracker: d.tracker,
+      values: Object.fromEntries(Object.entries(d.values).sort(([a], [b]) => a.localeCompare(b))),
+      ...(d.at ? { at: `${dayLabel(new Date(d.at), now)}${hhmm(d.at)}` } : {}),
+      ...(d.allDay ? { allDay: true } : {}),
+      ...(d.hint ? { hint: d.hint } : {}),
+      asks: questionsFor(d).map((q) => q.field),
+    }));
+    return `  ${JSON.stringify({ say: c.say, drafts })}`;
+  });
+  return `[\n${rows.join(",\n")}\n]\n`;
+}

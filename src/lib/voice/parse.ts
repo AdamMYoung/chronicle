@@ -242,7 +242,7 @@ const CHARACTER: [RegExp, string][] = [
 ];
 
 function pain(t: string, ctx: Ctx): Part[] {
-  if (HEADACHE_RE.test(t) || /\bperiod\b|\bmenstrual\b/.test(t) || /\bchest pain\b/.test(t)) return [];
+  if (HEADACHE_RE.test(t) || /\bperiod\b|\bmenstrual\b|\b(?:light|medium|heavy|normal) flow\b/.test(t) || /\bchest pain\b/.test(t)) return [];
   const strong = PAIN_STRONG.test(t);
   if (!strong && !PAIN_WEAK.test(t)) return [];
   if (/\bjoint pain\b|\bmuscle pain\b/.test(t)) return [];
@@ -456,7 +456,7 @@ function bladder(t: string, ctx: Ctx): Part[] {
 }
 
 function period(t: string, ctx: Ctx): Part[] {
-  if (!/\bperiods?\b|\bbleeding\b|\bspotting\b|\bmenstrua\w+\b/.test(t)) return [];
+  if (!/\bperiods?\b|\bbleeding\b|\bspotting\b|\bmenstrua\w+\b|\b(?:light|medium|heavy|normal) flow\b/.test(t)) return [];
   if (/\bheavy periods\b/.test(t) && !/\b(?:today|started|got)\b/.test(t)) return [];
   const values: Record<string, FieldValue> = {};
   if (/\bflooding\b/.test(t)) values.flow = "flooding";
@@ -497,7 +497,7 @@ type Extractor = (t: string, ctx: Ctx) => Part[];
 const EXTRACTORS: Extractor[] = [drinks, naps, sleep, pain, headache, medicines, energy, mood, recap, symptoms, food, bowel, bladder, period, appointment];
 
 /** Diaries where one utterance means one entry: split-up phrases ("mood 6, stress 8") are merged. */
-const MERGE: TrackerId[] = ["mood", "energy", "sleep", "recap"];
+const MERGE: TrackerId[] = ["mood", "energy", "sleep", "recap", "period"];
 
 /** Talk about someone else ("my sister has migraines") is not the speaker's own diary. */
 const SOMEONE_ELSE = /\b(?:my (?:sister|brother|mum|mom|dad|mother|father|wife|husband|partner|friend|son|daughter|colleague|boss|dog|cat)|he|she|they)\b/;
@@ -561,6 +561,15 @@ function mergeSingles(drafts: Draft[]): Draft[] {
 
 /** "Took ibuprofen" next to a headache fills in the headache's painkiller too. */
 function enrich(drafts: Draft[]): Draft[] {
+  // "Medium flow, a bit of cramping about a 3": cramps next to a period are the period's pain, not a body pain.
+  const per = drafts.find((d) => d.tracker === "period");
+  if (per) {
+    const cramps = drafts.filter((d) => d.tracker === "pain" && !d.values.location && JSON.stringify(d.values.character) === '["cramping"]');
+    for (const c of cramps) {
+      if (per.values.pain === undefined && c.values.severity !== undefined) per.values.pain = c.values.severity;
+      drafts = drafts.filter((d) => d !== c);
+    }
+  }
   // One meal named for the whole utterance ("toast and a coffee for breakfast") covers the food in it.
   const meals = new Set(drafts.flatMap((d) => MEALS.filter(([re]) => re.test(d.source)).map(([, m]) => m)));
   if (meals.size === 1) for (const d of drafts) if (d.tracker === "food" && !d.values.meal) d.values.meal = [...meals][0];

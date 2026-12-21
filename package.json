@@ -10,7 +10,8 @@
     "preview": "npx serve out",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "voice:eval": "vitest run src/lib/voice/eval.test.ts"
+    "voice:eval": "vitest run src/lib/voice/eval.test.ts",
+    "voice:snapshot": "VOICE_SNAPSHOT=1 vitest run src/lib/voice/snapshot.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

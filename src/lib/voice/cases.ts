@@ -25,9 +25,9 @@ export interface Case {
   note?: string;
 }
 
-const e = (tracker: TrackerId, values: Record<string, FieldValue> = {}, rest: Omit<Expected, "tracker" | "values"> = {}): Expected => ({ tracker, values, ...rest });
+export const e = (tracker: TrackerId, values: Record<string, FieldValue> = {}, rest: Omit<Expected, "tracker" | "values"> = {}): Expected => ({ tracker, values, ...rest });
 
-export const CASES: Case[] = [
+const FIRST_BATCH: Case[] = [
   // ----- Drinks -----
   { say: "had two coffees and a glass of water this morning", expect: [e("drink", { type: "coffee", count: 2, amount: 600 }, { at: "09:00" }), e("drink", { type: "water", amount: 250 }, { at: "09:00" })] },
   { say: "I had a cup of tea", expect: [e("drink", { type: "tea", amount: 300 })] },
@@ -191,13 +191,8 @@ export const CASES: Case[] = [
   { say: "tea time soon", expect: [], note: "a meal time, not a drink" },
 ];
 
-/**
- * A second batch, written after the parser was tuned on the first, so it says
- * more about how it copes with wording it has not been fitted to. It is
- * reported separately. Cases only join the main table above once the parser
- * has been fixed for them.
- */
-export const HELD_OUT: Case[] = [
+/** The second batch: written after the parser was tuned on the first, and since folded in once it passed. */
+const SECOND_BATCH: Case[] = [
   { say: "just finished a big mug of coffee", expect: [e("drink", { type: "coffee" })] },
   { say: "drank about a litre of water this afternoon", expect: [e("drink", { type: "water", amount: 1000 }, { at: "15:00" })] },
   { say: "three cups of tea so far today", expect: [e("drink", { type: "tea", count: 3 }, { allDay: true })] },
@@ -247,3 +242,33 @@ export const HELD_OUT: Case[] = [
   { say: "water", expect: [], note: "a single word" },
   { say: "the dog needs a walk", expect: [] },
 ];
+
+/** Added with the chrono-node and snapshot work, where a diary had fewer than eight cases or times needed more cover. */
+const THIRD_BATCH: Case[] = [
+  // ----- Appointments -----
+  { say: "saw my consultant at 11am", expect: [e("appointment", { kind: "specialist" }, { at: "11:00" })] },
+  { say: "went to A&E last night", expect: [e("appointment", { kind: "urgent" })] },
+  { say: "had an MRI scan this morning", expect: [e("appointment", { kind: "test" }, { at: "09:00" })] },
+  { say: "had a telephone appointment with the GP at 3pm", expect: [e("appointment", { kind: "gp" }, { at: "15:00" })] },
+  { say: "saw the nurse yesterday afternoon", expect: [e("appointment", { kind: "nurse" }, { at: "15:00" })] },
+  // ----- Bladder -----
+  { say: "went for a wee, about 200 ml", expect: [e("bladder", { kind: "wee", volume: 200 })] },
+  { say: "wet myself on the bus", expect: [e("bladder", { kind: "leak" })] },
+  { say: "peed 150 ml at 7am", expect: [e("bladder", { kind: "wee", volume: 150 }, { at: "07:00" })] },
+  { say: "a little leak after laughing", expect: [e("bladder", { kind: "leak" })] },
+  { say: "weed 400 ml this morning", expect: [e("bladder", { kind: "wee", volume: 400 }, { at: "09:00" })] },
+  // ----- Period -----
+  { say: "period finished today", expect: [e("period", { flow: "none" })] },
+  { say: "bleeding is flooding, large clots", expect: [e("period", { flow: "flooding", clots: "large" })] },
+  { say: "medium flow today, a bit of cramping about a 3", expect: [e("period", { flow: "medium", pain: 3 })] },
+  // ----- Times -----
+  { say: "a cup of tea at half past 8", expect: [e("drink", { type: "tea" }, { at: "08:30" })] },
+  { say: "napped at 1 oclock for 20 minutes", expect: [e("nap", { minutes: 20 }, { at: "13:00" })] },
+  { say: "took paracetamol yesterday evening", expect: [e("medication", { name: "Paracetamol" }, { at: "19:00" })] },
+  { say: "took ibuprofen at 8am and a coffee at 2pm", expect: [e("medication", { name: "Ibuprofen" }, { at: "08:00" }), e("drink", { type: "coffee" }, { at: "14:00" })] },
+  { say: "headache about a 6 half an hour ago", expect: [e("headache", { severity: 6 }, { at: "15:00" })] },
+  { say: "took ibuprofen 3 days ago", expect: [e("medication", { name: "Ibuprofen" }, { at: "12:00" })] },
+  { say: "took ibuprofen tomorrow", expect: [e("medication", { name: "Ibuprofen" })], note: "no time is read from a future word" },
+];
+
+export const CASES: Case[] = [...FIRST_BATCH, ...SECOND_BATCH, ...THIRD_BATCH];

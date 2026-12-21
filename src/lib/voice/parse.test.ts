@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CASES, HELD_OUT } from "./cases";
+import { CASES } from "./cases";
 import { EVAL_NOW, runCase } from "./eval";
 import { answerAll, answerQuestion, nextQuestion, parseUtterance, questionsFor } from "./parse";
 import { durationsMin, findScore, normalise } from "./numbers";
 
-describe.each([
-  ["main table", CASES],
-  ["second batch", HELD_OUT],
-])("spoken cases: %s", (_name, cases) => {
-  it.each(cases.map((c) => [c.say || "(silence)", c] as const))("%s", (_say, c) => {
+describe("spoken cases: main table", () => {
+  it.each(CASES.map((c) => [c.say || "(silence)", c] as const))("%s", (_say, c) => {
     const r = runCase(c);
     expect(r.matches.filter((m) => !m.ok).map((m) => `${m.expected.tracker}: ${m.why}`)).toEqual([]);
     expect(r.extras.map((d) => `${d.tracker} ${JSON.stringify(d.values)}`)).toEqual([]);
