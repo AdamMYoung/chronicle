@@ -22,17 +22,24 @@ export interface DrinkTotals {
   counts: Record<string, number>;
 }
 
+/** How many drinks an entry covers. Older entries have no count, which means one. */
+export function drinkCount(e: Entry) {
+  const n = e.values.count;
+  return typeof n === "number" && n >= 1 ? Math.round(n) : 1;
+}
+
 export function drinkTotals(entries: Entry[]): DrinkTotals {
   const t: DrinkTotals = { water: 0, total: 0, caffeinated: 0, alcohol: 0, counts: {} };
   for (const e of entries) {
     const ml = typeof e.values.amount === "number" ? e.values.amount : typeof e.values.volume === "number" ? e.values.volume : 0;
     if (e.type === "drink") {
       const type = String(e.values.type ?? "other");
-      t.counts[type] = (t.counts[type] ?? 0) + 1;
+      const n = drinkCount(e);
+      t.counts[type] = (t.counts[type] ?? 0) + n;
       t.total += ml;
       if (type === "water") t.water += ml;
-      if (CAFFEINATED.includes(type)) t.caffeinated++;
-      if (type === "alcohol") t.alcohol++;
+      if (CAFFEINATED.includes(type)) t.caffeinated += n;
+      if (type === "alcohol") t.alcohol += n;
     } else if (e.type === "bladder" && e.values.kind === "drink") {
       t.total += ml;
     }

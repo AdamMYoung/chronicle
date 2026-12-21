@@ -43,6 +43,11 @@ const SHORT: Record<string, string> = {
   "bowel.fingers": "Fingers to help",
   "energy.energy": "Energy",
   "energy.crash": "Crash",
+  "recap.overall": "Overall",
+  "recap.energy": "Energy",
+  "recap.mood": "Mood",
+  "recap.pain": "Pain",
+  "nap.refreshed": "Helped",
   "sleep.quality": "Quality",
   "sleep.refreshed": "Refreshed",
   "period.pain": "Pain",
@@ -63,6 +68,11 @@ export function summarise(entry: Entry): string {
     if (!field) continue;
     // Yes/no questions only appear in the one-line summary when the answer is yes.
     if (field.type === "boolean" && entry.values[id] !== true) continue;
+    if (tracker.id === "drink" && id === "count") {
+      const n = entry.values.count;
+      if (typeof n === "number" && n > 1) parts.push(`×${n}`);
+      continue;
+    }
     const text = formatValue(field, entry.values[id]);
     if (!text) continue;
     const short = SHORT[`${tracker.id}.${id}`];
@@ -93,7 +103,8 @@ export function severityOf(entry: Entry): number | null {
   return typeof v === "number" ? v : null;
 }
 
-export function timeLabel(iso: string) {
+export function timeLabel(iso: string, allDay?: boolean) {
+  if (allDay) return "All day";
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 

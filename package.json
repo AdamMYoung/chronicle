@@ -7,7 +7,9 @@
     "build": "next build",
     "lint": "eslint",
     "check:links": "node scripts/check-links.mjs",
-    "preview": "npx serve out"
+    "preview": "npx serve out",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -28,13 +30,14 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "description": "Free, private symptom diary for people living with chronic illness",
   "license": "MIT"

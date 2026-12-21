@@ -12,6 +12,7 @@ import {
   headacheByMonth,
   headacheSides,
   locationCounts,
+  napSummary,
   periodSummary,
   symptomStats,
   type OutcomeId,
@@ -52,6 +53,7 @@ export default function InsightsPage() {
     const list = entries ?? [];
     return {
       series: dailySeries(list, range.from, range.to),
+      naps: napSummary(list),
       symptoms: symptomStats(list).slice(0, 10),
       bristol: bristolDistribution(list),
       headache: headacheByMonth(all ?? []).slice(-6),
@@ -117,6 +119,22 @@ export default function InsightsPage() {
             <DailyLineChart data={data.series} series={[{ key: "sleep", name: "Sleep (hours)", color: "var(--series-7)" }]} max={12} />
           </Section>
         </div>
+
+        {data.series.some((d) => d.recap !== undefined) && (
+          <Section title="How your days felt" description="Your end-of-day recap rating (0–10, higher is better).">
+            <DailyLineChart data={data.series} series={[{ key: "recap", name: "Day overall", color: "var(--series-1)" }]} />
+          </Section>
+        )}
+
+        {data.naps.count > 0 && (
+          <Section title="Naps" description="Separate from night sleep.">
+            <p className="text-sm">
+              {data.naps.count} {data.naps.count === 1 ? "nap" : "naps"} on {data.naps.days} {data.naps.days === 1 ? "day" : "days"}
+              {data.naps.avgMins ? `, about ${data.naps.avgMins} minutes each` : ""}
+              {data.naps.perDay ? ` (${data.naps.perDay} a day on the days you napped)` : ""}.
+            </p>
+          </Section>
+        )}
 
         {data.symptoms.length > 0 && (
           <Section title="Most frequent symptoms" description={`${dayLabel(range.from)} – ${dayLabel(range.to)}`}>

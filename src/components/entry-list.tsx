@@ -19,7 +19,7 @@ export function EntryRow({ entry }: { entry: Entry }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span className="font-medium">{tracker.short}</span>
-          <span className="text-xs text-muted-foreground tabular-nums">{timeLabel(entry.at)}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{timeLabel(entry.at, entry.allDay)}</span>
         </div>
         <p className="truncate text-sm text-muted-foreground">{summarise(entry) || entry.note || "—"}</p>
       </div>

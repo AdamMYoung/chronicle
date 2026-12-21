@@ -32,6 +32,11 @@ export interface DayPoint {
   energy?: number;
   sleep?: number;
   mood?: number;
+  /** Minutes napped, added up over the day. */
+  napMins?: number;
+  naps?: number;
+  /** The end-of-day recap's overall rating (0-10, higher is better). */
+  recap?: number;
 }
 
 export function dailySeries(entries: Entry[], from: string, to: string): DayPoint[] {
@@ -39,23 +44,46 @@ export function dailySeries(entries: Entry[], from: string, to: string): DayPoin
   for (const e of entries) byDay.set(e.day, [...(byDay.get(e.day) ?? []), e]);
   return daysBetween(from, to).map((day) => {
     const list = byDay.get(day) ?? [];
-    const max = (type: string, field: string) => {
-      const xs = list.filter((e) => e.type === type).map((e) => num(e.values[field])).filter((x): x is number => x !== undefined);
+    // The end-of-day recap feeds the same lines as the diary it overlaps with.
+    const pick = (type: string, field: string, recapField?: string) =>
+      list
+        .filter((e) => e.type === type || (recapField && e.type === "recap"))
+        .map((e) => num(e.values[e.type === type ? field : recapField!]))
+        .filter((x): x is number => x !== undefined);
+    const max = (type: string, field: string, recapField?: string) => {
+      const xs = pick(type, field, recapField);
       return xs.length ? Math.max(...xs) : undefined;
     };
-    const mean = (type: string, field: string) =>
-      round1(avg(list.filter((e) => e.type === type).map((e) => num(e.values[field])).filter((x): x is number => x !== undefined)));
+    const mean = (type: string, field: string, recapField?: string) => round1(avg(pick(type, field, recapField)));
+    const naps = list.filter((e) => e.type === "nap");
     return {
       day,
       label: new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
       symptom: max("symptom", "severity"),
-      pain: max("pain", "severity"),
+      pain: max("pain", "severity", "pain"),
       headache: max("headache", "severity"),
-      energy: mean("energy", "energy"),
+      energy: mean("energy", "energy", "energy"),
       sleep: mean("sleep", "hours"),
-      mood: mean("mood", "mood"),
+      mood: mean("mood", "mood", "mood"),
+      napMins: naps.length ? naps.reduce((a, e) => a + (num(e.values.minutes) ?? 0), 0) : undefined,
+      naps: naps.length || undefined,
+      recap: mean("recap", "overall"),
     };
   });
+}
+
+/** Naps: how many, on how many days, and how long. */
+export function napSummary(entries: Entry[]) {
+  const naps = entries.filter((e) => e.type === "nap");
+  const mins = naps.map((e) => num(e.values.minutes)).filter((x): x is number => x !== undefined);
+  const days = new Set(naps.map((e) => e.day));
+  return {
+    count: naps.length,
+    days: days.size,
+    totalMins: mins.reduce((a, b) => a + b, 0),
+    avgMins: mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : undefined,
+    perDay: days.size ? round1(naps.length / days.size) : undefined,
+  };
 }
 
 export interface SymptomStat {
@@ -198,10 +226,11 @@ export function medicationSummary(entries: Entry[]) {
 
 /* ---------- Pattern finder ---------- */
 
-export type OutcomeId = "bad-day" | "headache" | "loose" | "hard" | "pain" | "crash" | `symptom:${string}`;
+export type OutcomeId = "bad-day" | "rough-day" | "headache" | "loose" | "hard" | "pain" | "crash" | `symptom:${string}`;
 
 export const OUTCOMES: { id: OutcomeId; label: string }[] = [
   { id: "bad-day", label: "A bad symptom day (5+/10)" },
+  { id: "rough-day", label: "A rough day overall (rated 3 or less in your recap)" },
   { id: "headache", label: "A headache" },
   { id: "pain", label: "Pain 5+/10" },
   { id: "loose", label: "Loose stools (type 6–7)" },
@@ -215,6 +244,7 @@ function outcomeDays(entries: Entry[], outcome: OutcomeId): Set<string> {
     const v = e.values;
     const hit =
       (outcome === "bad-day" && e.type === "symptom" && (num(v.severity) ?? 0) >= 5) ||
+      (outcome === "rough-day" && e.type === "recap" && (num(v.overall) ?? 10) <= 3) ||
       (outcome === "headache" && e.type === "headache") ||
       (outcome === "pain" && e.type === "pain" && (num(v.severity) ?? 0) >= 5) ||
       (outcome === "loose" && e.type === "bowel" && (num(v.bristol) ?? 0) >= 6) ||

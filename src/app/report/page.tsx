@@ -13,6 +13,7 @@ import {
   impactStats,
   locationCounts,
   medicationSummary,
+  napSummary,
   periodSummary,
   symptomStats,
 } from "@/lib/insights";
@@ -54,7 +55,7 @@ function downloadCsv(entries: Entry[], from: string, to: string) {
   for (const e of [...entries].reverse()) {
     rows.push([
       e.day,
-      timeLabel(e.at),
+      timeLabel(e.at, e.allDay),
       getTracker(e.type)?.name ?? e.type,
       entryRows(e)
         .filter((r) => r.label !== "Notes")
@@ -95,6 +96,9 @@ export default function ReportPage() {
       meds: medicationSummary(list),
       appts: list.filter((e) => e.type === "appointment").reverse(),
       sleep: avgOf(list, "sleep", "hours"),
+      naps: napSummary(list),
+      recapDays: list.filter((e) => e.type === "recap").length,
+      recapOverall: avgOf(list, "recap", "overall"),
       energy: avgOf(list, "energy", "energy"),
       crashes: list.filter((e) => e.type === "energy" && ["moderate", "severe"].includes(String(e.values.crash))).length,
     };
@@ -289,6 +293,18 @@ export default function ReportPage() {
             </>
           )}
 
+          {(r.naps.count > 0 || r.recapDays > 0) && (
+            <>
+              <H2>Naps & daily recap</H2>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {r.naps.count > 0 && <Stat label="Naps logged" value={r.naps.count} />}
+                {r.naps.count > 0 && <Stat label="Days with a nap" value={r.naps.days} />}
+                {r.naps.avgMins !== undefined && <Stat label="Average nap" value={`${r.naps.avgMins} min`} />}
+                {r.recapOverall !== undefined && <Stat label={`Average day rating (${r.recapDays} ${r.recapDays === 1 ? "day" : "days"})`} value={`${r.recapOverall}/10`} />}
+              </div>
+            </>
+          )}
+
           {(r.sleep !== undefined || r.energy !== undefined) && (
             <>
               <H2>Sleep & energy</H2>
@@ -364,7 +380,7 @@ export default function ReportPage() {
                         {list.map((e) => (
                           <tr key={e.id} className="print-avoid border-t align-top">
                             <td className="w-24 py-1 pr-2 text-muted-foreground sm:w-32 sm:whitespace-nowrap">
-                              {e.day} {timeLabel(e.at)}
+                              {e.day} {timeLabel(e.at, e.allDay)}
                             </td>
                             <td className="py-1">{entryRows(e).map((row) => `${row.label}: ${row.value}`).join(" · ")}</td>
                           </tr>

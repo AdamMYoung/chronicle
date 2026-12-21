@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { AlertTriangle, ExternalLink, Info, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, ExternalLink, Info, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { db, deleteEntry, isLive, restoreEntry, saveEntry, type Entry, type FieldValue } from "@/lib/db";
 import type { Field, Tracker } from "@/lib/trackers";
@@ -21,6 +21,11 @@ import { QuickRepeat } from "./quick-repeat";
 import { BODY_MAP, HEAD_MAP } from "@/lib/body-map";
 
 type Values = Record<string, FieldValue>;
+
+const DAY_SHORTCUTS = [
+  { label: "Today", days: 0 },
+  { label: "Yesterday", days: 1 },
+];
 
 const TIME_SHORTCUTS = [
   { label: "Now", ms: 0 },
@@ -171,12 +176,34 @@ function StandingSummary({ values }: { values: Values }) {
   );
 }
 
-export function TrackerForm({ tracker, entry }: { tracker: Tracker; entry?: Entry }) {
+const hasValue = (v: FieldValue) => !isEmpty(v);
+
+function FieldBlock({ field, values, set, recent }: { field: Field; values: Values; set: (id: string, v: FieldValue) => void; recent: string[] }) {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-base font-medium">
+        {field.label}
+        {field.required && <span className="text-destructive"> *</span>}
+      </legend>
+      {field.help && <p className="-mt-1 mb-1 text-sm text-muted-foreground">{field.help}</p>}
+      <FieldInput field={field} value={values[field.id]} onChange={(v) => set(field.id, v)} recent={recent} />
+    </fieldset>
+  );
+}
+
+export function TrackerForm({ tracker, entry, initialAllDay }: { tracker: Tracker; entry?: Entry; initialAllDay?: boolean }) {
   const router = useRouter();
   const [values, setValues] = useState<Values>(entry?.values ?? {});
   const [at, setAt] = useState(() => toLocalInput(entry?.at ?? new Date().toISOString()));
+  const [allDay, setAllDay] = useState(() => tracker.allDay === "always" || (tracker.allDay === "optional" && (entry ? !!entry.allDay : !!initialAllDay)));
   const [note, setNote] = useState(entry?.note ?? "");
   const [saving, setSaving] = useState(false);
+  // Progressive disclosure: the time, optional details and the note stay
+  // tucked away until wanted, unless an entry being edited already uses them.
+  const [whenOpen, setWhenOpen] = useState(!!entry);
+  const moreFields = tracker.fields.filter((f) => f.more);
+  const [moreOpen, setMoreOpen] = useState(() => moreFields.some((f) => hasValue(entry?.values[f.id])));
+  const [noteOpen, setNoteOpen] = useState(!!entry?.note);
   const recent = useRecentSymptoms();
 
   const missing = useMemo(
@@ -195,12 +222,17 @@ export function TrackerForm({ tracker, entry }: { tracker: Tracker; entry?: Entr
     try {
       const clean: Values = {};
       for (const f of tracker.fields) if (visible(f, values) && !isEmpty(values[f.id])) clean[f.id] = values[f.id];
-      await saveEntry({ id: entry?.id, type: tracker.id, at: new Date(at).toISOString(), values: clean, note });
+      // An all-day entry sits at midday, so it stays on the right day in any timezone.
+      const when = allDay ? new Date(`${at.slice(0, 10)}T12:00`) : new Date(at);
+      await saveEntry({ id: entry?.id, type: tracker.id, at: when.toISOString(), values: clean, allDay, note });
       scheduleAutoSync();
       toast.success(entry ? "Entry updated" : `${tracker.short} logged`);
       if (another) {
         setValues({});
         setNote("");
+        setNoteOpen(false);
+        setMoreOpen(false);
+        setWhenOpen(false);
         setAt(toLocalInput(new Date().toISOString()));
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
@@ -219,41 +251,96 @@ export function TrackerForm({ tracker, entry }: { tracker: Tracker; entry?: Entr
         save();
       }}
     >
-      {!entry && <QuickRepeat tracker={tracker} onFill={(v) => setValues((prev) => ({ ...prev, ...v }))} />}
-
-      <div className="grid gap-2">
-        <Label htmlFor="at" className="text-base">
-          When
-        </Label>
-        <Input id="at" type="datetime-local" className="h-11 max-w-64 text-base" value={at} onChange={(e) => setAt(e.target.value)} />
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Quick times">
-          {TIME_SHORTCUTS.map((t) => (
-            <Chip key={t.label} selected={false} onClick={() => setAt(toLocalInput(new Date(Date.now() - t.ms).toISOString()))} className="min-h-9 px-3">
-              {t.label}
-            </Chip>
-          ))}
-        </div>
-      </div>
-
-      {tracker.fields.map((field) =>
-        visible(field, values) ? (
-          <fieldset key={field.id} className="grid gap-2">
-            <legend className="mb-2 text-base font-medium">
-              {field.label}
-              {field.required && <span className="text-destructive"> *</span>}
-            </legend>
-            {field.help && <p className="-mt-1 mb-1 text-sm text-muted-foreground">{field.help}</p>}
-            <FieldInput field={field} value={values[field.id]} onChange={(v) => set(field.id, v)} recent={recent} />
-          </fieldset>
-        ) : null,
+      {!entry && (
+        <QuickRepeat
+          tracker={tracker}
+          onFill={(v) => {
+            setValues((prev) => ({ ...prev, ...v }));
+            if (moreFields.some((f) => hasValue(v[f.id]))) setMoreOpen(true);
+          }}
+        />
       )}
 
       <div className="grid gap-2">
-        <Label htmlFor="note" className="text-base">
-          Notes
-        </Label>
-        <Textarea id="note" className="min-h-20 text-base" placeholder="Anything else worth remembering" value={note} onChange={(e) => setNote(e.target.value)} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Label htmlFor="at" className="text-base">
+            {tracker.allDay === "always" || allDay ? "Which day" : "When"}
+          </Label>
+          {tracker.allDay === "optional" && (
+            <Chip selected={allDay} onClick={() => setAllDay((a) => !a)} className="min-h-9 px-3">
+              All day
+            </Chip>
+          )}
+        </div>
+        {allDay ? (
+          <>
+            <Input id="at" type="date" className="h-11 max-w-48 text-base" value={at.slice(0, 10)} onChange={(e) => e.target.value && setAt(`${e.target.value}T12:00`)} />
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Quick days">
+              {DAY_SHORTCUTS.map((d) => (
+                <Chip
+                  key={d.label}
+                  selected={false}
+                  onClick={() => setAt(toLocalInput(new Date(Date.now() - d.days * 24 * 60 * 60_000).toISOString()))}
+                  className="min-h-9 px-3"
+                >
+                  {d.label}
+                </Chip>
+              ))}
+            </div>
+            {tracker.allDay === "optional" && <p className="text-sm text-muted-foreground">Counts towards the whole day, not a particular time.</p>}
+          </>
+        ) : whenOpen ? (
+          <>
+            <Input id="at" type="datetime-local" className="h-11 max-w-64 text-base" value={at} onChange={(e) => setAt(e.target.value)} />
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Quick times">
+              {TIME_SHORTCUTS.map((t) => (
+                <Chip key={t.label} selected={false} onClick={() => setAt(toLocalInput(new Date(Date.now() - t.ms).toISOString()))} className="min-h-9 px-3">
+                  {t.label}
+                </Chip>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="flex items-center gap-3 text-sm">
+            <span>Now</span>
+            <button type="button" onClick={() => setWhenOpen(true)} className="min-h-9 font-medium text-primary underline-offset-2 hover:underline">
+              Change time
+            </button>
+          </p>
+        )}
       </div>
+
+      {tracker.fields.map((field) =>
+        !field.more && visible(field, values) ? <FieldBlock key={field.id} field={field} values={values} set={set} recent={recent} /> : null,
+      )}
+
+      {moreFields.length > 0 && (
+        <div className="grid gap-6">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((o) => !o)}
+            aria-expanded={moreOpen}
+            className="flex min-h-11 items-center justify-between gap-2 rounded-xl border bg-card px-4 text-left text-base font-medium hover:bg-accent"
+          >
+            More details (optional)
+            <ChevronDown className={`size-4 shrink-0 transition-transform ${moreOpen ? "rotate-180" : ""}`} />
+          </button>
+          {moreOpen && moreFields.map((field) => (visible(field, values) ? <FieldBlock key={field.id} field={field} values={values} set={set} recent={recent} /> : null))}
+        </div>
+      )}
+
+      {noteOpen ? (
+        <div className="grid gap-2">
+          <Label htmlFor="note" className="text-base">
+            Notes
+          </Label>
+          <Textarea id="note" className="min-h-20 text-base" placeholder="Anything else worth remembering" value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+      ) : (
+        <button type="button" onClick={() => setNoteOpen(true)} className="min-h-11 justify-self-start text-base font-medium text-primary underline-offset-2 hover:underline">
+          Add a note
+        </button>
+      )}
 
       <SafetyNotes tracker={tracker} values={values} />
       {tracker.id === "standing" && <StandingSummary values={values} />}

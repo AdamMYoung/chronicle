@@ -17,6 +17,8 @@ import {
   Droplets,
   HeartPulse,
   Moon,
+  BedDouble,
+  NotebookPen,
   Pill,
   Smile,
   Soup,
@@ -33,6 +35,8 @@ type BaseField = {
   label: string;
   help?: string;
   required?: boolean;
+  /** Optional detail, tucked under "More details" so the form starts short. Opens by itself when it has a value. */
+  more?: boolean;
   /** Only show this field when another field has one of these values. */
   showIf?: { field: string; in: string[] };
 };
@@ -76,12 +80,14 @@ export type TrackerId =
   | "pain"
   | "energy"
   | "sleep"
+  | "nap"
   | "period"
   | "bladder"
   | "medication"
   | "standing"
   | "mood"
-  | "appointment";
+  | "appointment"
+  | "recap";
 
 export interface Tracker {
   id: TrackerId;
@@ -96,6 +102,11 @@ export interface Tracker {
   /** Tailwind colour token used for dots/badges (see globals.css). */
   color: string;
   fields: Field[];
+  /**
+   * Whether an entry can apply to the whole day instead of a time. "optional"
+   * adds an "All day" switch to the form; "always" means there's only a day.
+   */
+  allDay?: "optional" | "always";
   /** Field ids that make up the one-line summary of an entry. */
   summary: string[];
   /** Field id used as the "severity" (0–10) of an entry, for charts and calendar heat. */
@@ -143,6 +154,7 @@ export const TRACKERS: Tracker[] = [
       },
       {
         id: "duration",
+        more: true,
         label: "How long has it lasted?",
         type: "single",
         options: [
@@ -155,6 +167,7 @@ export const TRACKERS: Tracker[] = [
       },
       {
         id: "triggers",
+        more: true,
         label: "Anything you think set it off?",
         type: "multi",
         allowCustom: true,
@@ -170,7 +183,7 @@ export const TRACKERS: Tracker[] = [
           { value: "unknown", label: "No idea" },
         ],
       },
-      { id: "impact", label: "Impact on your day", type: "single", options: impactOptions },
+      { id: "impact", label: "Impact on your day", type: "single", options: impactOptions, more: true },
     ],
     summary: ["symptoms", "severity", "impact"],
     repeat: { fields: ["symptoms", "triggers"], label: ["symptoms"] },
@@ -233,6 +246,7 @@ export const TRACKERS: Tracker[] = [
       },
       {
         id: "portion",
+        more: true,
         label: "Portion",
         type: "single",
         options: [
@@ -243,6 +257,7 @@ export const TRACKERS: Tracker[] = [
       },
       {
         id: "after",
+        more: true,
         label: "How did you feel afterwards?",
         help: "You can come back and fill this in later.",
         type: "multi",
@@ -299,7 +314,7 @@ export const TRACKERS: Tracker[] = [
       {
         id: "amount",
         label: "How much?",
-        help: "Roughly is fine: a glass is about 250ml, a mug about 300ml, a can 330ml.",
+        help: "Roughly is fine: a glass is about 250ml, a mug about 300ml, a can 330ml. For several drinks, give the total.",
         type: "number",
         unit: "ml",
         min: 0,
@@ -307,8 +322,20 @@ export const TRACKERS: Tracker[] = [
         step: 10,
         presets: [150, 250, 300, 330, 500],
       },
+      {
+        id: "count",
+        label: "How many drinks was that?",
+        help: "Leave empty for one. If you're logging a total for the whole day, say how many drinks it covers.",
+        type: "number",
+        min: 1,
+        max: 50,
+        step: 1,
+        presets: [1, 2, 3, 4, 5],
+        more: true,
+      },
     ],
-    summary: ["type", "amount"],
+    allDay: "optional",
+    summary: ["type", "count", "amount"],
     repeat: { fields: ["type", "amount"], label: ["type", "amount"], oneTap: true },
     references: [
       { label: "NICE CG61: IBS in adults (diet and fluids)", url: "https://www.nice.org.uk/guidance/cg61", source: "NICE" },
@@ -328,6 +355,7 @@ export const TRACKERS: Tracker[] = [
       { id: "bristol", label: "Type (Bristol Stool Scale)", type: "bristol", required: true },
       {
         id: "urgency",
+        more: true,
         label: "Urgency",
         type: "single",
         options: [
@@ -337,14 +365,15 @@ export const TRACKERS: Tracker[] = [
           { value: "accident", label: "Didn't make it" },
         ],
       },
-      { id: "straining", label: "Straining", type: "boolean" },
+      { id: "straining", label: "Straining", type: "boolean", more: true },
       {
         id: "fingers",
+        more: true,
         label: "Needed fingers to help",
         help: "Sometimes called digital assistance. For example, pressing around your bottom or vagina, or using a finger to help empty your bowel. It's common, and doctors ask about it.",
         type: "boolean",
       },
-      { id: "incomplete", label: "Felt like I hadn't finished", type: "boolean" },
+      { id: "incomplete", label: "Felt like I hadn't finished", type: "boolean", more: true },
       {
         id: "blood",
         label: "Any blood?",
@@ -356,8 +385,8 @@ export const TRACKERS: Tracker[] = [
           { value: "mixed", label: "Mixed in / dark" },
         ],
       },
-      { id: "mucus", label: "Mucus", type: "boolean" },
-      { id: "pain", label: "Pain", type: "scale", lowLabel: "None", highLabel: "Severe" },
+      { id: "mucus", label: "Mucus", type: "boolean", more: true },
+      { id: "pain", label: "Pain", type: "scale", lowLabel: "None", highLabel: "Severe", more: true },
     ],
     summary: ["bristol", "urgency", "fingers", "blood"],
     severityField: "pain",
@@ -385,6 +414,7 @@ export const TRACKERS: Tracker[] = [
       { id: "location", label: "Where was it?", type: "headmap", help: "Tap each part of your head that hurt. Use the Back view for the back of your head and neck." },
       {
         id: "feel",
+        more: true,
         label: "What did it feel like?",
         type: "multi",
         options: [
@@ -396,6 +426,7 @@ export const TRACKERS: Tracker[] = [
       },
       {
         id: "with",
+        more: true,
         label: "Other symptoms",
         type: "multi",
         options: [
@@ -427,6 +458,7 @@ export const TRACKERS: Tracker[] = [
       { id: "medName", label: "Medicine name & dose", type: "text", placeholder: "e.g. sumatriptan 50mg", showIf: { field: "medClass", in: ["simple", "triptan", "combination", "opioid", "other"] } },
       {
         id: "relief",
+        more: true,
         label: "Did it help?",
         type: "single",
         showIf: { field: "medClass", in: ["simple", "triptan", "combination", "opioid", "other"] },
@@ -439,6 +471,7 @@ export const TRACKERS: Tracker[] = [
       },
       {
         id: "triggers",
+        more: true,
         label: "Possible triggers",
         type: "multi",
         allowCustom: true,
@@ -453,8 +486,8 @@ export const TRACKERS: Tracker[] = [
           { value: "exercise", label: "Exertion" },
         ],
       },
-      { id: "onPeriod", label: "On your period (or due)?", type: "single", options: [...yesNo, { value: "na", label: "Not applicable" }] },
-      { id: "impact", label: "Impact on your day", type: "single", options: impactOptions },
+      { id: "onPeriod", label: "On your period (or due)?", type: "single", options: [...yesNo, { value: "na", label: "Not applicable" }], more: true },
+      { id: "impact", label: "Impact on your day", type: "single", options: impactOptions, more: true },
     ],
     summary: ["severity", "location", "durationHours", "medClass"],
     repeat: { fields: ["location", "feel", "with", "medClass", "medName", "triggers"], label: ["location", "medName"] },
@@ -478,6 +511,7 @@ export const TRACKERS: Tracker[] = [
       { id: "severity", label: "How bad?", type: "scale", lowLabel: "Mild", highLabel: "Worst imaginable", required: true },
       {
         id: "character",
+        more: true,
         label: "What kind of pain?",
         type: "multi",
         options: [
@@ -491,9 +525,10 @@ export const TRACKERS: Tracker[] = [
           { value: "stiffness", label: "Stiffness" },
         ],
       },
-      { id: "swelling", label: "Any swelling?", type: "boolean" },
+      { id: "swelling", label: "Any swelling?", type: "boolean", more: true },
       {
         id: "when",
+        more: true,
         label: "When is it worst?",
         type: "single",
         options: [
@@ -504,8 +539,8 @@ export const TRACKERS: Tracker[] = [
           { value: "constant", label: "Constant" },
         ],
       },
-      { id: "helped", label: "What helped (or didn't)?", type: "text", placeholder: "e.g. heat pad helped, paracetamol didn't" },
-      { id: "impact", label: "Impact on your day", type: "single", options: impactOptions },
+      { id: "helped", label: "What helped (or didn't)?", type: "text", placeholder: "e.g. heat pad helped, paracetamol didn't", more: true },
+      { id: "impact", label: "Impact on your day", type: "single", options: impactOptions, more: true },
     ],
     summary: ["location", "severity", "character"],
     repeat: { fields: ["location", "character", "when", "helped"], label: ["location", "character"] },
@@ -549,8 +584,8 @@ export const TRACKERS: Tracker[] = [
           { value: "severe", label: "Severe" },
         ],
       },
-      { id: "brainFog", label: "Brain fog", type: "scale", lowLabel: "Clear", highLabel: "Very foggy" },
-      { id: "restHours", label: "Time lying down / resting", type: "number", unit: "hours", min: 0, max: 24, step: 0.5, presets: [1, 2, 4, 8, 12] },
+      { id: "brainFog", label: "Brain fog", type: "scale", lowLabel: "Clear", highLabel: "Very foggy", more: true },
+      { id: "restHours", label: "Time lying down / resting", type: "number", unit: "hours", min: 0, max: 24, step: 0.5, presets: [1, 2, 4, 8, 12], more: true },
     ],
     summary: ["energy", "activity", "crash"],
     references: [
@@ -560,33 +595,59 @@ export const TRACKERS: Tracker[] = [
   },
   {
     id: "sleep",
-    name: "Sleep diary",
+    name: "Night sleep",
     short: "Sleep",
-    description: "When you slept, how long, and whether it was refreshing.",
+    description: "How long you slept at night, and whether it was refreshing. Naps have their own diary.",
     why: "Waking up unrefreshed is common in many long-term conditions, and a sleep diary is a normal part of checking for insomnia. It also helps explain day-to-day changes in pain, energy and headaches.",
     duration: "Usually 1–2 weeks",
     icon: Moon,
     color: "chart-4",
     fields: [
-      { id: "bedtime", label: "Went to bed", type: "time" },
-      { id: "waketime", label: "Got up", type: "time" },
       { id: "hours", label: "Roughly how long did you sleep?", type: "number", unit: "hours", min: 0, max: 24, step: 0.5, presets: [4, 5, 6, 7, 8, 9, 10], required: true },
-      { id: "wakings", label: "Times you woke up", type: "number", min: 0, max: 30, step: 1, presets: [0, 1, 2, 3, 5] },
       { id: "quality", label: "Sleep quality", type: "scale", lowLabel: "Terrible", highLabel: "Great" },
+      { id: "bedtime", label: "Went to bed", type: "time", more: true },
+      { id: "waketime", label: "Got up", type: "time", more: true },
+      { id: "wakings", label: "Times you woke up", type: "number", min: 0, max: 30, step: 1, presets: [0, 1, 2, 3, 5], more: true },
       {
         id: "refreshed",
         label: "Woke up refreshed?",
         type: "single",
+        more: true,
         options: [
           { value: "no", label: "No" },
           { value: "somewhat", label: "Somewhat" },
           { value: "yes", label: "Yes" },
         ],
       },
-      { id: "naps", label: "Naps during the day", type: "number", unit: "mins", min: 0, max: 600, step: 15, presets: [0, 20, 60, 120] },
     ],
     summary: ["hours", "quality", "refreshed"],
     repeat: { fields: ["bedtime", "waketime", "hours"], label: ["bedtime", "waketime"] },
+    references: [{ label: "NHS: insomnia", url: "https://www.nhs.uk/conditions/insomnia/", source: "NHS" }],
+  },
+  {
+    id: "nap",
+    name: "Naps",
+    short: "Naps",
+    description: "Daytime naps and rests. One entry per nap, so the count and the lengths add up on their own.",
+    why: "Needing to nap in the day, and how long for, helps show how tiring a condition is. It's also useful alongside your night sleep, because a long nap can change how you sleep that night.",
+    icon: BedDouble,
+    color: "chart-4",
+    fields: [
+      { id: "minutes", label: "How long was the nap?", type: "number", unit: "mins", min: 1, max: 600, step: 5, presets: [10, 20, 30, 45, 60, 90, 120], required: true },
+      {
+        id: "refreshed",
+        label: "Did it help?",
+        type: "single",
+        more: true,
+        options: [
+          { value: "no", label: "No" },
+          { value: "somewhat", label: "A bit" },
+          { value: "yes", label: "Yes" },
+        ],
+      },
+    ],
+    summary: ["minutes", "refreshed"],
+    repeat: { fields: ["minutes"], label: ["minutes"], oneTap: true },
     references: [{ label: "NHS: insomnia", url: "https://www.nhs.uk/conditions/insomnia/", source: "NHS" }],
   },
   {
@@ -616,6 +677,7 @@ export const TRACKERS: Tracker[] = [
       { id: "changes", label: "Pads/tampons/cup changes today", type: "number", min: 0, max: 50, step: 1, presets: [2, 4, 6, 8, 12], showIf: { field: "flow", in: ["light", "medium", "heavy", "flooding"] } },
       {
         id: "clots",
+        more: true,
         label: "Clots",
         type: "single",
         showIf: { field: "flow", in: ["spotting", "light", "medium", "heavy", "flooding"] },
@@ -625,9 +687,10 @@ export const TRACKERS: Tracker[] = [
           { value: "large", label: "Larger than a 10p coin" },
         ],
       },
-      { id: "pain", label: "Pain", type: "scale", lowLabel: "None", highLabel: "Severe" },
+      { id: "pain", label: "Pain", type: "scale", lowLabel: "None", highLabel: "Severe", more: true },
       {
         id: "symptoms",
+        more: true,
         label: "Other symptoms",
         type: "multi",
         allowCustom: true,
@@ -645,7 +708,7 @@ export const TRACKERS: Tracker[] = [
           { value: "dizzy", label: "Dizziness" },
         ],
       },
-      { id: "impact", label: "Impact on your day", type: "single", options: impactOptions },
+      { id: "impact", label: "Impact on your day", type: "single", options: impactOptions, more: true },
     ],
     summary: ["flow", "pain", "symptoms"],
     repeat: { fields: ["flow", "symptoms"], label: ["flow", "symptoms"] },
@@ -681,6 +744,7 @@ export const TRACKERS: Tracker[] = [
       { id: "volume", label: "Amount", help: "Measuring jugs work well for wees. Estimate drinks (a mug is about 300ml).", type: "number", unit: "ml", min: 0, max: 3000, step: 10, presets: [100, 200, 300, 500] },
       {
         id: "urgency",
+        more: true,
         label: "How urgent was it?",
         type: "single",
         showIf: { field: "kind", in: ["wee", "leak"] },
@@ -694,6 +758,7 @@ export const TRACKERS: Tracker[] = [
       },
       {
         id: "leakSize",
+        more: true,
         label: "Leak size",
         type: "single",
         showIf: { field: "kind", in: ["leak"] },
@@ -706,6 +771,7 @@ export const TRACKERS: Tracker[] = [
       },
       {
         id: "leakCause",
+        more: true,
         label: "What was happening?",
         type: "single",
         showIf: { field: "kind", in: ["leak"] },
@@ -715,7 +781,7 @@ export const TRACKERS: Tracker[] = [
           { value: "none", label: "No obvious reason" },
         ],
       },
-      { id: "pain", label: "Pain or burning", type: "boolean", showIf: { field: "kind", in: ["wee"] } },
+      { id: "pain", label: "Pain or burning", type: "boolean", showIf: { field: "kind", in: ["wee"] }, more: true },
     ],
     summary: ["kind", "volume", "urgency", "leakSize"],
     repeat: { fields: ["kind", "drinkType", "volume"], label: ["drinkType", "volume"], oneTap: true, onlyWhen: { field: "kind", in: ["drink"] } },
@@ -737,6 +803,7 @@ export const TRACKERS: Tracker[] = [
       { id: "dose", label: "Dose", type: "text", placeholder: "e.g. 135mg" },
       {
         id: "kind",
+        more: true,
         label: "Type",
         type: "single",
         options: [
@@ -747,6 +814,7 @@ export const TRACKERS: Tracker[] = [
       },
       {
         id: "reason",
+        more: true,
         label: "Taken for",
         type: "single",
         options: [
@@ -758,6 +826,7 @@ export const TRACKERS: Tracker[] = [
       },
       {
         id: "effect",
+        more: true,
         label: "Did it help?",
         type: "single",
         options: [
@@ -767,7 +836,7 @@ export const TRACKERS: Tracker[] = [
           { value: "good", label: "Yes" },
         ],
       },
-      { id: "sideEffects", label: "Side effects", type: "text", placeholder: "Any you noticed" },
+      { id: "sideEffects", label: "Side effects", type: "text", placeholder: "Any you noticed", more: true },
     ],
     summary: ["name", "dose", "effect"],
     repeat: { fields: ["name", "dose", "kind", "reason"], label: ["name", "dose"], oneTap: true },
@@ -787,10 +856,11 @@ export const TRACKERS: Tracker[] = [
       { id: "stand3", label: "Standing – 3 minutes", type: "number", unit: "bpm", min: 20, max: 250, step: 1 },
       { id: "stand5", label: "Standing – 5 minutes", type: "number", unit: "bpm", min: 20, max: 250, step: 1 },
       { id: "stand10", label: "Standing – 10 minutes", type: "number", unit: "bpm", min: 20, max: 250, step: 1 },
-      { id: "bpLying", label: "Blood pressure lying (optional)", type: "text", placeholder: "e.g. 112/70" },
-      { id: "bpStanding", label: "Blood pressure standing (optional)", type: "text", placeholder: "e.g. 115/78" },
+      { id: "bpLying", label: "Blood pressure lying (optional)", type: "text", placeholder: "e.g. 112/70", more: true },
+      { id: "bpStanding", label: "Blood pressure standing (optional)", type: "text", placeholder: "e.g. 115/78", more: true },
       {
         id: "symptoms",
+        more: true,
         label: "Symptoms while standing",
         type: "multi",
         options: [
@@ -819,8 +889,8 @@ export const TRACKERS: Tracker[] = [
     color: "chart-3",
     fields: [
       { id: "mood", label: "Mood", type: "scale", lowLabel: "Very low", highLabel: "Very good", required: true },
-      { id: "stress", label: "Stress", type: "scale", lowLabel: "Calm", highLabel: "Very stressed" },
-      { id: "anxiety", label: "Anxiety", type: "scale", lowLabel: "None", highLabel: "Severe" },
+      { id: "stress", label: "Stress", type: "scale", lowLabel: "Calm", highLabel: "Very stressed", more: true },
+      { id: "anxiety", label: "Anxiety", type: "scale", lowLabel: "None", highLabel: "Severe", more: true },
     ],
     summary: ["mood", "stress"],
     references: [],
@@ -849,12 +919,13 @@ export const TRACKERS: Tracker[] = [
         ],
       },
       { id: "with", label: "Who did you see?", type: "text", placeholder: "e.g. Dr Patel, gastroenterology" },
-      { id: "reason", label: "What was it about?", type: "textarea" },
+      { id: "reason", label: "What was it about?", type: "textarea", more: true },
       { id: "outcome", label: "What was said or decided?", type: "textarea" },
-      { id: "tests", label: "Tests ordered or results", type: "textarea", placeholder: "e.g. bloods (FBC, coeliac screen), stool sample" },
-      { id: "followUp", label: "Follow-up date (if any)", type: "date" },
+      { id: "tests", label: "Tests ordered or results", type: "textarea", placeholder: "e.g. bloods (FBC, coeliac screen), stool sample", more: true },
+      { id: "followUp", label: "Follow-up date (if any)", type: "date", more: true },
       {
         id: "heard",
+        more: true,
         label: "Did you feel listened to?",
         type: "single",
         options: [
@@ -872,6 +943,25 @@ export const TRACKERS: Tracker[] = [
         source: "NHS",
       },
     ],
+  },
+  {
+    id: "recap",
+    name: "End-of-day recap",
+    short: "Recap",
+    description: "Rate your day in a few taps before bed: how it was overall, energy, mood, sleep and pain.",
+    why: "How a day felt overall is hard to remember a week later. A quick rating each evening gives you and your doctor a simple line to look at, and it fills gaps on days you didn't log anything else.",
+    icon: NotebookPen,
+    color: "chart-5",
+    allDay: "always",
+    fields: [
+      { id: "overall", label: "How was today overall?", type: "scale", lowLabel: "Terrible", highLabel: "Great", required: true },
+      { id: "energy", label: "Energy", type: "scale", lowLabel: "Nothing left", highLabel: "Full energy" },
+      { id: "mood", label: "Mood", type: "scale", lowLabel: "Very low", highLabel: "Very good" },
+      { id: "sleepQuality", label: "Last night's sleep", type: "scale", lowLabel: "Terrible", highLabel: "Great" },
+      { id: "pain", label: "Pain today", type: "scale", lowLabel: "None", highLabel: "Worst" },
+    ],
+    summary: ["overall", "energy", "mood", "pain"],
+    references: [],
   },
 ];
 

@@ -9,7 +9,8 @@ import { TrackerIcon } from "@/components/tracker-ui";
 
 export function LogClient({ type }: { type: TrackerId }) {
   const tracker = getTracker(type)!;
-  const id = useSearchParams().get("id");
+  const params = useSearchParams();
+  const id = params.get("id");
   const entry = useEntry(id);
   const editing = !!id;
 
@@ -33,7 +34,7 @@ export function LogClient({ type }: { type: TrackerId }) {
         <p className="mt-2 text-sm text-muted-foreground">{tracker.why}</p>
       </details>
 
-      <TrackerForm key={entry?.id ?? "new"} tracker={tracker} entry={entry ?? undefined} />
+      <TrackerForm key={entry?.id ?? "new"} tracker={tracker} entry={entry ?? undefined} initialAllDay={params.get("allDay") === "1"} />
     </div>
   );
 }

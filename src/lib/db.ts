@@ -9,6 +9,7 @@
  */
 import Dexie, { type EntityTable } from "dexie";
 import type { TrackerId } from "./trackers";
+import { splitLegacyNaps } from "./migrations";
 
 export type FieldValue = string | number | boolean | string[] | null | undefined;
 
@@ -20,6 +21,8 @@ export interface Entry {
   /** Local calendar day (yyyy-MM-dd) derived from `at`, for fast day queries. */
   day: string;
   values: Record<string, FieldValue>;
+  /** Applies to the whole day rather than a time. `at` is then just a point inside that day. */
+  allDay?: boolean;
   note?: string;
   createdAt: number;
   updatedAt: number;
@@ -41,6 +44,22 @@ class ChronicleDB extends Dexie {
       entries: "id, type, day, at, updatedAt, [type+day]",
       meta: "key",
     });
+    // v2: naps moved out of the sleep diary into their own entries.
+    this.version(2)
+      .stores({
+        entries: "id, type, day, at, updatedAt, [type+day]",
+        meta: "key",
+      })
+      .upgrade(async (tx) => {
+        const table = tx.table<Entry, string>("entries");
+        const now = Date.now();
+        for (const e of await table.where("type").equals("sleep").toArray()) {
+          const split = splitLegacyNaps(e, now);
+          if (!split) continue;
+          if (split.nap && !(await table.get(split.nap.id))) await table.put(split.nap);
+          await table.put(split.sleep);
+        }
+      });
   }
 }
 
@@ -70,6 +89,7 @@ export async function saveEntry(
     at: input.at,
     day: dayOf(input.at),
     values: input.values,
+    allDay: input.allDay || undefined,
     note: input.note?.trim() || undefined,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,

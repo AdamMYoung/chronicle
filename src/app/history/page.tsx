@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { useEntries } from "@/hooks/use-data";
 import { TRACKERS, type TrackerId } from "@/lib/trackers";
+import { readHistoryView, writeHistoryView } from "@/lib/history-view";
 import { summarise } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,22 @@ export default function HistoryPage() {
   const [types, setTypes] = useState<TrackerId[]>([]);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  const [restored, setRestored] = useState(false);
+
+  // Keep the chosen tabs and search across reloads and trips to other pages:
+  // the address bar wins (so a link or reload is exact), then the last visit.
+  useEffect(() => {
+    const view = readHistoryView(window.location.search, window.localStorage);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring saved state once, after hydration
+    setTypes(view.types);
+    setQuery(view.query);
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    const qs = writeHistoryView({ types, query }, window.localStorage);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs}`);
+  }, [types, query, restored]);
   const entries = useEntries({ types });
 
   const filtered = useMemo(() => {
