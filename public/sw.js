@@ -4,7 +4,8 @@
  * - Pages are network-first, falling back to the cached copy when offline.
  * It never sees diary data: that lives in IndexedDB, not in HTTP requests.
  */
-const CACHE = "chronicle-v1";
+// v2: pages are cached by path only, never with a query string. The old cache is deleted on activate.
+const CACHE = "chronicle-v2";
 const CORE = ["/", "/log/", "/history/", "/calendar/", "/insights/", "/report/", "/settings/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -40,15 +41,17 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Key by path alone, so nothing typed into an address (?id=, ?q=) is stored.
+  const key = new Request(url.origin + url.pathname);
   event.respondWith(
     fetch(req)
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          caches.open(CACHE).then((c) => c.put(key, copy));
         }
         return res;
       })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match("/"))),
+      .catch(() => caches.match(key).then((hit) => hit || caches.match("/"))),
   );
 });

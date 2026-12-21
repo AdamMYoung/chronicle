@@ -67,7 +67,7 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 **Ways to see your data**
 
 - **Today**: quick-log buttons, today's entries and the last 7 days
-- **History**: searchable, filterable list of everything. The diaries you picked and your search are kept in the address (`?types=pain,headache&q=left`) and remembered on the device, so a reload or coming back later shows the same view
+- **History**: searchable, filterable list of everything. The diaries you picked are remembered on this device (never in the address, so they can't end up in a log), so a reload or coming back later shows the same tab. The search text isn't kept. "Delete all data" clears it
 - **Calendar**: month view shaded by how bad each day was
 - **Insights**: daily charts, most frequent symptoms, pain and headache heat maps, Bristol stool chart, cycle lengths, headache and painkiller days per month, and a simple "what tends to come before a bad day" comparison
 - **GP report**: choose a date range, add what you want from the appointment, then print, save as PDF or download a CSV

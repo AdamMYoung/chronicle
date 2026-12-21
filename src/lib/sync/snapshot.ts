@@ -6,7 +6,7 @@
  * between devices. Merging is last-write-wins per entry, using updatedAt.
  */
 import { db, getMeta, setMeta, type Entry } from "@/lib/db";
-import { upgradeEntries } from "@/lib/migrations";
+import { resolveRemote } from "@/lib/migrations";
 import { decryptText, encryptText, isEncrypted } from "./crypto";
 
 /** Settings that travel with the data. Secrets and device state never do. */
@@ -42,18 +42,18 @@ export async function mergeSnapshot(snap: Snapshot): Promise<MergeResult> {
   }
   const result: MergeResult = { added: 0, updated: 0, unchanged: 0 };
   await db.transaction("rw", db.entries, db.meta, async () => {
-    for (const remote of upgradeEntries(snap.entries)) {
+    for (const remote of snap.entries) {
       if (!remote?.id || !remote.type || !remote.at) continue;
       const local = await db.entries.get(remote.id);
-      if (!local) {
-        await db.entries.put(remote);
-        result.added++;
-      } else if ((remote.updatedAt ?? 0) > (local.updatedAt ?? 0)) {
-        await db.entries.put(remote);
-        result.updated++;
-      } else {
+      const localNap = remote.type === "sleep" ? await db.entries.get(`nap-${remote.id}`) : undefined;
+      const writes = resolveRemote(remote, local, localNap);
+      if (!writes.length) {
         result.unchanged++;
+        continue;
       }
+      await db.entries.bulkPut(writes);
+      if (local) result.updated++;
+      else result.added++;
     }
     for (const key of SYNCED_META) {
       if (key in (snap.meta ?? {})) {

@@ -27,7 +27,7 @@ This plan comes from research into what UK doctors ask people with chronic illne
 - Drinks can be logged as a total for the whole day ("All day"), with a count of drinks
 - Night sleep and naps are separate diaries (naps: one entry each, so count and length come for free). Old sleep entries with a naps total are migrated
 - End-of-day recap: rate the day in a few taps, offered on Today from 5pm and used in Insights and the GP report
-- History keeps the selected diaries and search across reloads and visits
+- History keeps the selected diaries across reloads and visits (on the device only)
 - Shorter forms: optional fields sit under "More details", time defaults to now, notes are one tap away
 - SEO: canonical addresses, Open Graph and Twitter tags, JSON-LD on condition and guide pages, sitemap and robots, `noindex` on private screens
 - One-tap logging for medicines and drinks, "start from a recent entry" on other diaries, and time shortcuts

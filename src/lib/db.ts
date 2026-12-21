@@ -9,7 +9,8 @@
  */
 import Dexie, { type EntityTable } from "dexie";
 import type { TrackerId } from "./trackers";
-import { splitLegacyNaps } from "./migrations";
+import { migrateSleepNaps } from "./migrations";
+import { HISTORY_KEY } from "./history-view";
 
 export type FieldValue = string | number | boolean | string[] | null | undefined;
 
@@ -52,13 +53,8 @@ class ChronicleDB extends Dexie {
       })
       .upgrade(async (tx) => {
         const table = tx.table<Entry, string>("entries");
-        const now = Date.now();
-        for (const e of await table.where("type").equals("sleep").toArray()) {
-          const split = splitLegacyNaps(e, now);
-          if (!split) continue;
-          if (split.nap && !(await table.get(split.nap.id))) await table.put(split.nap);
-          await table.put(split.sleep);
-        }
+        const sleeps = await table.where("type").equals("sleep").toArray();
+        for (const e of migrateSleepNaps(sleeps, await table.bulkGet(sleeps.map((x) => `nap-${x.id}`)))) await table.put(e);
       });
   }
 }
@@ -123,6 +119,12 @@ export async function wipeAllData() {
     await db.entries.clear();
     await db.meta.clear();
   });
+  // Remembered screen state lives outside the database, so a wipe has to clear it too.
+  try {
+    window.localStorage.removeItem(HISTORY_KEY);
+  } catch {
+    // Storage blocked: nothing was saved there.
+  }
 }
 
 export const isLive = (e: Entry) => !e.deletedAt;
