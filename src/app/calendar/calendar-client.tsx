@@ -4,9 +4,9 @@ import { useMemo, useRef, useState } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
 import { EDGE, axisOf, buzz, pageTurn } from "@/lib/gestures";
 import { LogSheet } from "@/components/log-sheet";
-import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useEntries } from "@/hooks/use-data";
+import { useUrlParams } from "@/hooks/use-url-params";
 import { TRACKERS, getTracker, type TrackerId } from "@/lib/trackers";
 import { dayLabel, severityOf, todayKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,13 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const key = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 
 export function CalendarClient() {
-  const initial = useSearchParams().get("day") ?? todayKey();
+  const params = useUrlParams();
+  if (!params) return null;
+  const day = params.get("day");
+  return <Calendar initial={day && /^\d{4}-\d\d-\d\d$/.test(day) ? day : todayKey()} />;
+}
+
+function Calendar({ initial }: { initial: string }) {
   const [selected, setSelected] = useState(initial);
   const [cursor, setCursor] = useState(() => {
     const d = new Date(`${initial}T12:00:00`);
