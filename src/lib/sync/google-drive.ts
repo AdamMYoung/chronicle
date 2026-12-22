@@ -211,11 +211,18 @@ async function driveErrorMessage(res: Response): Promise<string> {
   return `Google Drive error (${res.status})${message ? `: ${message}` : ""}`;
 }
 
-async function findFile(): Promise<string | null> {
+/** Every copy, newest first. Two devices connecting at once can each make one. */
+async function findFiles(): Promise<string[]> {
   const q = encodeURIComponent(`name='${FILE_NAME}'`);
-  const res = await api(`/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&pageSize=10`);
-  const json = (await res.json()) as { files: { id: string }[] };
-  return json.files[0]?.id ?? null;
+  const ids: string[] = [];
+  let page = "";
+  do {
+    const res = await api(`/files?spaces=appDataFolder&q=${q}&orderBy=modifiedTime%20desc&fields=nextPageToken,files(id)&pageSize=100${page}`);
+    const json = (await res.json()) as { files: { id: string }[]; nextPageToken?: string };
+    ids.push(...json.files.map((f) => f.id));
+    page = json.nextPageToken ? `&pageToken=${encodeURIComponent(json.nextPageToken)}` : "";
+  } while (page);
+  return ids;
 }
 
 async function upload(fileId: string | null, body: string) {
@@ -241,15 +248,31 @@ export async function syncWithDrive(): Promise<MergeResult> {
   // Anything saved after this moment counts as not yet synced.
   const startedAt = Date.now();
   const passphrase = (await getMeta<string>("syncPassphrase", "")) || undefined;
-  const fileId = await findFile();
-  let result: MergeResult = { added: 0, updated: 0, unchanged: 0 };
-  if (fileId) {
-    const res = await api(`/files/${fileId}?alt=media`);
-    const text = await res.text();
-    if (text.trim()) result = await mergeSnapshot(await parse(text, passphrase));
+  const [fileId = null, ...extras] = await findFiles();
+  const result: MergeResult = { added: 0, updated: 0, unchanged: 0 };
+  const merge = async (id: string) => {
+    const text = await (await api(`/files/${id}?alt=media`)).text();
+    if (!text.trim()) return;
+    const r = await mergeSnapshot(await parse(text, passphrase));
+    result.added += r.added;
+    result.updated += r.updated;
+    result.unchanged += r.unchanged;
+  };
+  if (fileId) await merge(fileId);
+  // Spare copies are merged in too. One that can't be read is left alone.
+  const merged: string[] = [];
+  for (const id of extras) {
+    try {
+      await merge(id);
+      merged.push(id);
+    } catch (e) {
+      console.warn("Couldn't merge a spare Drive copy", e);
+    }
   }
   const snap = await buildSnapshot();
   await upload(fileId, await serialise(snap, passphrase));
+  // Only now that everything in them is in the main copy. A failed delete is tried again next time.
+  for (const id of merged) await api(`/files/${id}`, { method: "DELETE" }).catch(() => {});
   await setMeta("driveConnected", true);
   await setMeta("driveLastSync", startedAt);
   return result;
@@ -268,8 +291,7 @@ export async function syncNow(): Promise<MergeResult> {
 /** Remove the copy stored in the user's Drive and disconnect. */
 export async function deleteCloudCopy() {
   await authorise("");
-  const id = await findFile();
-  if (id) await api(`/files/${id}`, { method: "DELETE" });
+  for (const id of await findFiles()) await api(`/files/${id}`, { method: "DELETE" });
   await disconnectDrive();
 }
 
