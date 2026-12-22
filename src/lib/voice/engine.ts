@@ -4,3 +4,5 @@
  * (and only once the page has opened), never with the rest of the app.
  */
 export { answerAll, fillAll, parseUtterance, questionsFor, type Draft, type Question } from "./parse";
+export { rememberDoses, STANDARD } from "./doses";
+export { medLine } from "./link";

@@ -800,7 +800,8 @@ export const TRACKERS: Tracker[] = [
     color: "chart-5",
     fields: [
       { id: "name", label: "Medicine or supplement", type: "text", placeholder: "e.g. mebeverine", required: true },
-      { id: "dose", label: "Dose", type: "text", placeholder: "e.g. 135mg" },
+      { id: "dose", label: "Dose", type: "text", placeholder: "e.g. 135mg, or 2 × 500mg" },
+      { id: "takenFor", label: "What was it for?", type: "text", placeholder: "e.g. headache" },
       {
         id: "kind",
         more: true,
@@ -815,7 +816,7 @@ export const TRACKERS: Tracker[] = [
       {
         id: "reason",
         more: true,
-        label: "Taken for",
+        label: "How do you take it?",
         type: "single",
         options: [
           { value: "regular", label: "Regular dose" },
@@ -838,7 +839,7 @@ export const TRACKERS: Tracker[] = [
       },
       { id: "sideEffects", label: "Side effects", type: "text", placeholder: "Any you noticed", more: true },
     ],
-    summary: ["name", "dose", "effect"],
+    summary: ["name", "dose", "takenFor", "effect"],
     repeat: { fields: ["name", "dose", "kind", "reason"], label: ["name", "dose"], oneTap: true },
     references: [],
   },

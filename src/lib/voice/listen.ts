@@ -17,7 +17,7 @@ export interface Recognition {
   onstart: (() => void) | null;
   onaudiostart: (() => void) | null;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
+  onerror: ((e: { error: string; message?: string }) => void) | null;
   onend: (() => void) | null;
   start(): void;
   stop(): void;
@@ -26,13 +26,20 @@ export interface Recognition {
 export type RecognitionCtor = new () => Recognition;
 
 export type ListenState = "idle" | "starting" | "listening" | "stopping";
-export type ListenError = "blocked" | "unavailable" | "no-mic" | "nothing-heard" | "network" | "language" | "did-not-start" | "stopped";
+/** `speech-off`, `speech-blocked` and `mic-blocked` are device settings, which only Safari tells us about. */
+export type ListenError = "blocked" | "mic-blocked" | "speech-off" | "speech-blocked" | "unavailable" | "no-mic" | "nothing-heard" | "network" | "language" | "did-not-start" | "stopped";
 
 export interface ListenOptions {
   /** Is recognition on the device ready to use? If not, the browser's usual engine is used from the start. */
   local?: () => boolean;
   /** "prompt" means the browser is about to ask, so a slow start is the person reading the question. */
   permission?: () => "granted" | "denied" | "prompt" | "unknown";
+  /**
+   * Safari asks up to three questions (speech, microphone, then this site), and
+   * the permission above only covers one of them. So a slow start may still be
+   * a question on screen, even when it says "granted".
+   */
+  asksMore?: () => boolean;
   /** One long session, or a string of short ones (Android repeats itself in long ones). */
   continuous?: boolean;
   /** Finish at the first pause: for a short answer, not a long story. */
@@ -42,8 +49,12 @@ export interface ListenOptions {
   onError: (e: ListenError) => void;
 }
 
-/** How long to wait for the microphone to open before trying again. */
-export const START_WAIT = { granted: 4000, unknown: 9000, prompt: 25_000, denied: 4000 } as const;
+/** How long to wait for the microphone to open before trying again, when nobody is being asked anything. */
+export const START_WAIT = 4000;
+/** When a question may be on screen, wait once for this long: trying again would throw away the answer. */
+export const ASK_WAIT = 60_000;
+/** After an error, how long to wait for the browser to say it has ended. Safari doesn't when it refuses to start. */
+export const END_WAIT = 400;
 const MAX_TRIES = 3;
 /** This many silent spells in a row and we stop, rather than leave the microphone open. */
 const MAX_SILENT = 2;
@@ -79,6 +90,8 @@ export class Listener {
   private silent = 0;
   private quickEnds = 0;
   private everListened = false;
+  /** The microphone has opened before, so every question has been answered. */
+  private openedBefore = false;
   private useLocal = false;
   private lang = "en-GB";
   /** Text from sessions already finished. */
@@ -192,7 +205,7 @@ export class Listener {
   private opened() {
     if (this.state !== "starting" && this.state !== "listening") return;
     clearTimeout(this.timer);
-    this.everListened = true;
+    this.everListened = this.openedBefore = true;
     this.set("listening");
   }
 
@@ -212,6 +225,14 @@ export class Listener {
     const openedAt = Date.now();
     let heard = false;
     let problem: string | null = null;
+    let detail = "";
+    const over = () => {
+      if (this.rec !== r) return;
+      this.drop();
+      this.keep();
+      if (!this.wanted) return this.finish();
+      this.ended(problem, heard, Date.now() - openedAt, detail);
+    };
 
     r.onstart = r.onaudiostart = () => this.opened();
     r.onresult = (e) => {
@@ -224,19 +245,18 @@ export class Listener {
       this.o.onText(this.text);
     };
     r.onerror = (e) => {
-      problem = e.error;
-    };
-    r.onend = () => {
       if (this.rec !== r) return;
+      problem = e.error;
+      detail = e.message ?? "";
+      // Safari sends an error and nothing else when it won't start, so don't count on onend.
       clearTimeout(this.timer);
-      this.rec = null;
-      this.keep();
-      if (!this.wanted) return this.finish();
-      this.ended(problem, heard, Date.now() - openedAt);
+      this.timer = setTimeout(over, END_WAIT);
     };
+    r.onend = over;
 
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.again("did-not-start"), START_WAIT[this.o.permission?.() ?? "unknown"]);
+    const asking = !this.openedBefore && (this.o.permission?.() !== "granted" || !!this.o.asksMore?.());
+    this.timer = asking ? setTimeout(() => this.finish("did-not-start"), ASK_WAIT) : setTimeout(() => this.again("did-not-start"), START_WAIT);
     try {
       r.start();
     } catch {
@@ -246,7 +266,7 @@ export class Listener {
   }
 
   /** The browser stopped listening without being asked to. */
-  private ended(problem: string | null, heard: boolean, lasted: number) {
+  private ended(problem: string | null, heard: boolean, lasted: number, detail: string) {
     if (this.useLocal && problem && problem !== "no-speech" && problem !== "aborted" && problem !== "not-allowed") {
       // On-device recognition let us down: use the browser's usual engine.
       this.useLocal = false;
@@ -257,6 +277,18 @@ export class Listener {
       case "service-not-allowed":
         // After a pause some phones want a new tap. Keep what was heard and stop, with no scare.
         if (this.everListened && this.kept.length) return this.finish();
+        // Safari's own wording says which setting is in the way (SpeechRecognitionPermissionManager.cpp in WebKit).
+        if (/not visible/i.test(detail)) return this.finish("did-not-start");
+        if (/microphone permission/i.test(detail)) return this.finish("mic-blocked");
+        if (/service permission/i.test(detail)) return this.finish("speech-blocked");
+        if (/service is not available/i.test(detail)) {
+          // Either Dictation is off, or it is only missing British English.
+          if (this.lang === "en-GB") {
+            this.lang = "en-US";
+            return this.open();
+          }
+          return this.finish("speech-off");
+        }
         return this.finish(problem === "not-allowed" ? "blocked" : "unavailable");
       case "audio-capture":
         return this.again("no-mic");

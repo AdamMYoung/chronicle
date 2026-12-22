@@ -55,6 +55,7 @@ const SHORT: Record<string, string> = {
   "mood.stress": "Stress",
   "standing.lying": "Lying",
   "standing.stand10": "Standing 10 min",
+  "medication.takenFor": "For",
   "medication.effect": "Helped",
 };
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Square } from "lucide-react";
+import { db, isLive } from "@/lib/db";
 import { useSpeech } from "@/hooks/use-speech";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +15,14 @@ const EXAMPLES = [
   "Tummy really bloated since lunch, had a cheese sandwich, energy about a 3",
   "Napped twice for 20 minutes, mood 5, left knee's a 7",
 ];
+
+/** The dose last logged for each medicine, by lower-case name. */
+async function lastDoses() {
+  const rows = await db.entries.where("type").equals("medication").filter(isLive).toArray();
+  const out: Record<string, string> = {};
+  for (const r of rows.sort((a, b) => a.at.localeCompare(b.at))) if (r.values.name && r.values.dose) out[String(r.values.name).trim().toLowerCase()] = String(r.values.dose);
+  return out;
+}
 
 /** The parser, fetched when the page opens. A bad connection gets a few goes before anyone has to do anything. */
 function useEngine() {
@@ -53,6 +62,18 @@ export default function VoicePage() {
   const { engine, failed } = useEngine();
   const speech = useSpeech(setText);
 
+  // The pop-up only opens once the microphone has. Until then the page stays usable, so a browser that is slow, or asking a question, never locks anyone out.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- waits for the browser's microphone to open
+    if (speech.listening) setTalking(true);
+  }, [speech.listening]);
+  const starting = speech.state === "starting";
+  /** Typing instead of waiting: call off the microphone, or it would write over the words. */
+  const write = (words: string) => {
+    if (starting) speech.cancel();
+    setText(words);
+  };
+
   const read = useCallback(() => {
     setTalking(false);
     setWanted(true);
@@ -62,8 +83,13 @@ export default function VoicePage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the parser may arrive after the words do
     setWanted(false);
     if (!text.trim()) return;
-    setFlow(newFlow(text, engine.parseUtterance(text)));
-    setOpen(true);
+    void lastDoses()
+      .catch(() => ({}))
+      .then((doses) => {
+        engine.rememberDoses(doses);
+        setFlow(newFlow(text, engine.parseUtterance(text)));
+        setOpen(true);
+      });
   }, [wanted, engine, text]);
 
   // "I'm done" closes the microphone; the words are read once it has shut, so the last few aren't lost.
@@ -77,7 +103,6 @@ export default function VoicePage() {
 
   const talk = () => {
     finishing.current = false;
-    setTalking(true);
     // Straight from the tap: some phones only open the microphone then.
     speech.start(text);
   };
@@ -115,17 +140,36 @@ export default function VoicePage() {
         )}
 
         {speech.supported && (
-          <Button type="button" size="lg" className="h-16 w-full rounded-2xl text-lg" onClick={talk}>
-            <Mic className="size-6" /> Start talking
-          </Button>
+          <div className="grid gap-2">
+            <Button type="button" size="lg" variant={starting && !talking ? "outline" : "default"} className="h-16 w-full rounded-2xl text-lg" onClick={() => (starting ? speech.cancel() : talk())}>
+              {starting && !talking ? (
+                <>
+                  <Loader2 className="size-6 animate-spin" /> Starting… Tap to cancel
+                </>
+              ) : (
+                <>
+                  <Mic className="size-6" /> Start talking
+                </>
+              )}
+            </Button>
+            <div aria-live="polite" className="grid gap-2 empty:hidden">
+              {starting && !talking && speech.asking && <p className="text-sm text-muted-foreground">If your browser asks, choose Allow. It may ask more than once. You can type below instead at any time.</p>}
+              {starting && !talking && speech.slow && (
+                <Button type="button" variant="outline" className="h-11 text-base" onClick={() => speech.restart(text)}>
+                  Nothing happening? Try again
+                </Button>
+              )}
+              {!talking && speech.error && <p className="rounded-xl border border-destructive/40 p-3 text-base">{speech.error}</p>}
+            </div>
+          </div>
         )}
 
         <div className="grid gap-2">
           <label htmlFor="say" className="text-base font-medium">
             {speech.supported ? "Or type it" : "What do you want to log?"}
           </label>
-          <Textarea ref={box} id="say" className="min-h-32 text-base" value={text} onChange={(e) => setText(e.target.value)} placeholder={`For example: ${EXAMPLES[0]}`} />
-          <Button type="button" size="lg" variant={speech.supported ? "outline" : "default"} className="h-12 text-base" onClick={read} disabled={!text.trim() || wanted}>
+          <Textarea ref={box} id="say" className="min-h-32 text-base" value={text} onChange={(e) => write(e.target.value)} placeholder={`For example: ${EXAMPLES[0]}`} />
+          <Button type="button" size="lg" variant={speech.supported ? "outline" : "default"} className="h-12 text-base" onClick={() => (speech.cancel(), read())} disabled={!text.trim() || wanted}>
             {wanted ? (
               <>
                 <Loader2 className="animate-spin" /> Getting ready…
@@ -148,7 +192,7 @@ export default function VoicePage() {
         <div className="grid gap-2">
           <p className="text-sm font-medium text-muted-foreground">Try an example</p>
           {EXAMPLES.map((x) => (
-            <button key={x} type="button" onClick={() => setText(x)} className="min-h-11 rounded-xl border bg-card px-3 py-2 text-left text-sm hover:bg-accent">
+            <button key={x} type="button" onClick={() => write(x)} className="min-h-11 rounded-xl border bg-card px-3 py-2 text-left text-sm hover:bg-accent">
               {x}
             </button>
           ))}
@@ -187,10 +231,10 @@ export default function VoicePage() {
               {speech.error}
             </p>
           )}
-          {speech.busy ? (
+          {speech.busy && !starting ? (
             <p className="max-h-[40dvh] min-h-24 overflow-y-auto rounded-xl border bg-card p-3 text-lg">{text || <span className="text-muted-foreground">Your words will show here.</span>}</p>
           ) : (
-            <Textarea aria-label="What you said" className="max-h-[40dvh] min-h-24 text-lg" value={text} onChange={(e) => setText(e.target.value)} placeholder="You can type here too." />
+            <Textarea aria-label="What you said" className="max-h-[40dvh] min-h-24 text-lg" value={text} onChange={(e) => write(e.target.value)} placeholder="You can type here too." />
           )}
           <div className={`flex flex-wrap gap-2 ${talking ? "" : "invisible"}`}>
             {speech.slow && (

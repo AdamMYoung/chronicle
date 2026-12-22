@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Listener, START_WAIT, joinPieces, type ListenError, type ListenOptions, type ListenState, type Recognition } from "./listen";
+import { ASK_WAIT, END_WAIT, Listener, START_WAIT, joinPieces, type ListenError, type ListenOptions, type ListenState, type Recognition } from "./listen";
 
 /** A pretend recogniser. Each test says how each one that gets made should behave. */
 class Fake implements Recognition {
@@ -70,7 +70,7 @@ describe("starting", () => {
     Fake.onStart = (f, n) => n === 2 && opens(f);
     const { l, states, errors } = setup();
     l.start();
-    vi.advanceTimersByTime(START_WAIT.granted + 400);
+    vi.advanceTimersByTime(START_WAIT + 400);
     expect(Fake.made).toHaveLength(2);
     expect(Fake.made[0].aborted).toBe(true);
     expect(states.at(-1)).toBe("listening");
@@ -92,9 +92,12 @@ describe("starting", () => {
     Fake.onStart = null;
     const { l, errors } = setup({ permission: () => "prompt" });
     l.start();
-    vi.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(ASK_WAIT - 1000);
     expect(Fake.made).toHaveLength(1);
+    expect(Fake.made[0].aborted).toBe(false);
     expect(errors).toEqual([]);
+    last().onstart?.();
+    expect(l.isListening).toBe(true);
     l.cancel();
   });
 
@@ -147,6 +150,58 @@ describe("starting", () => {
     l.start();
     expect(states.at(-1)).toBe("listening");
     l.cancel();
+  });
+});
+
+describe("Safari", () => {
+  /** Safari's refusals: an error, and never an end. */
+  const refuse = (error: string, message: string) => (f: Fake) => f.onerror?.({ error, message });
+  const safari = { asksMore: () => true };
+
+  it.each([
+    ["service-not-allowed", "Speech recognition service is not available", "speech-off"],
+    ["service-not-allowed", "Speech recognition service permission check has failed", "speech-blocked"],
+    ["not-allowed", "Microphone permission check has failed", "mic-blocked"],
+    ["not-allowed", "User permission check has failed", "blocked"],
+    ["not-allowed", "Page is not visible to user", "did-not-start"],
+  ])("says what is wrong at once: %s, %s", (error, message, expected) => {
+    Fake.onStart = refuse(error, message);
+    const { l, states, errors } = setup(safari);
+    l.start();
+    vi.advanceTimersByTime(END_WAIT * 2 + 10);
+    expect(errors).toEqual([expected]);
+    expect(states.at(-1)).toBe("idle");
+  });
+
+  it("uses American English when British English isn't on the device", () => {
+    Fake.onStart = (f) => (f.lang === "en-GB" ? refuse("service-not-allowed", "Speech recognition service is not available")(f) : opens(f));
+    const { l, errors } = setup(safari);
+    l.start();
+    vi.advanceTimersByTime(END_WAIT);
+    expect(l.isListening).toBe(true);
+    expect(errors).toEqual([]);
+    l.cancel();
+  });
+
+  it("leaves a question on screen alone, even if the microphone itself is allowed", () => {
+    Fake.onStart = null;
+    const { l } = setup(safari);
+    l.start();
+    vi.advanceTimersByTime(30_000);
+    expect(Fake.made).toHaveLength(1);
+    expect(Fake.made[0].aborted).toBe(false);
+    last().onstart?.();
+    expect(l.isListening).toBe(true);
+    l.cancel();
+  });
+
+  it("does not wait for ever", () => {
+    Fake.onStart = null;
+    const { l, states, errors } = setup(safari);
+    l.start();
+    vi.advanceTimersByTime(ASK_WAIT);
+    expect(errors).toEqual(["did-not-start"]);
+    expect(states.at(-1)).toBe("idle");
   });
 });
 

@@ -178,7 +178,7 @@ function StandingSummary({ values }: { values: Values }) {
 
 const hasValue = (v: FieldValue) => !isEmpty(v);
 
-function FieldBlock({ field, values, set, recent }: { field: Field; values: Values; set: (id: string, v: FieldValue) => void; recent: string[] }) {
+function FieldBlock({ field, values, set, recent, note }: { note?: React.ReactNode; field: Field; values: Values; set: (id: string, v: FieldValue) => void; recent: string[] }) {
   return (
     <fieldset className="grid gap-2">
       <legend className="mb-2 text-base font-medium">
@@ -187,6 +187,7 @@ function FieldBlock({ field, values, set, recent }: { field: Field; values: Valu
       </legend>
       {field.help && <p className="-mt-1 mb-1 text-sm text-muted-foreground">{field.help}</p>}
       <FieldInput field={field} value={values[field.id]} onChange={(v) => set(field.id, v)} recent={recent} />
+      {note}
     </fieldset>
   );
 }
@@ -195,6 +196,8 @@ export interface FormStart {
   values: Values;
   at?: string;
   allDay?: boolean;
+  /** Things to know about a filled-in field, by field id. Each goes once that field is changed. */
+  notes?: Record<string, React.ReactNode>;
 }
 
 /**
@@ -341,7 +344,7 @@ export function TrackerForm({
       </div>
 
       {tracker.fields.map((field) =>
-        !field.more && visible(field, values) ? <FieldBlock key={field.id} field={field} values={values} set={set} recent={recent} /> : null,
+        !field.more && visible(field, values) ? <FieldBlock key={field.id} field={field} values={values} set={set} recent={recent} note={values[field.id] === start?.values[field.id] ? start?.notes?.[field.id] : undefined} /> : null,
       )}
 
       {moreFields.length > 0 && (

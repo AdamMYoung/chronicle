@@ -5,8 +5,9 @@ import { ArrowLeft, ArrowRight, Check, Copy, Mic, Pencil, Square, Trash2, X } fr
 import { toast } from "sonner";
 import { TRACKER_MAP, type Field } from "@/lib/trackers";
 import { summarise } from "@/lib/format";
+import { scheduleAutoSync } from "@/lib/sync/google-drive";
 import type { Draft, Question } from "@/lib/voice/engine";
-import type { Entry, FieldValue } from "@/lib/db";
+import { db, saveEntry, type Entry, type FieldValue } from "@/lib/db";
 import { useSpeech } from "@/hooks/use-speech";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -25,6 +26,8 @@ export interface Flow {
   done: Record<string, "saved" | "skipped">;
   /** Questions passed over, as "entry:field". They are asked again on the form. */
   passed: string[];
+  /** The saved entry for each one saved, so a later step can put it right. */
+  entries?: Record<string, string>;
   /** The list of what was found has been looked at. */
   started: boolean;
 }
@@ -215,6 +218,8 @@ function Ask({ draft, question, onWords, onValue, onPass }: { draft: Draft; ques
             id="voice-answer"
             value={text}
             onChange={(e) => {
+              // Typing instead of waiting for the microphone.
+              if (speech.state === "starting") speech.cancel();
               setText(e.target.value);
               setMissed(false);
             }}
@@ -236,14 +241,14 @@ function Ask({ draft, question, onWords, onValue, onPass }: { draft: Draft; ques
 
       <div className="flex flex-wrap gap-2">
         {speech.supported && field?.type !== "text" && field?.type !== "textarea" && (
-          <Button type="button" size="lg" variant={speech.listening ? "destructive" : "outline"} className="h-12 flex-1 text-base" disabled={speech.state === "stopping"} onClick={() => (speech.busy ? speech.stop() : (setText(""), setMissed(false), speech.start()))}>
+          <Button type="button" size="lg" variant={speech.listening ? "destructive" : "outline"} className="h-12 flex-1 text-base" disabled={speech.state === "stopping"} onClick={() => (speech.state === "starting" ? speech.cancel() : speech.busy ? speech.stop() : (setText(""), setMissed(false), speech.start()))}>
             {speech.state === "listening" ? (
               <>
                 <Square /> Stop
               </>
             ) : (
               <>
-                <Mic /> {speech.state === "starting" ? "Starting…" : "Speak"}
+                <Mic /> {speech.state === "starting" ? "Starting… Tap to cancel" : "Speak"}
               </>
             )}
           </Button>
@@ -259,6 +264,50 @@ function Ask({ draft, question, onWords, onValue, onPass }: { draft: Draft; ques
       </Button>
     </>
   );
+}
+
+/** Where each filled-in dose comes from (lib/voice/doses.ts). */
+const NHS_DOSES: Record<string, string> = {
+  Paracetamol: "https://www.nhs.uk/medicines/paracetamol-for-adults/how-and-when-to-take-paracetamol-for-adults/",
+  Ibuprofen: "https://www.nhs.uk/medicines/ibuprofen-for-adults/how-and-when-to-take-ibuprofen/",
+  Cetirizine: "https://www.nhs.uk/medicines/cetirizine/how-and-when-to-take-cetirizine/",
+  Loratadine: "https://www.nhs.uk/medicines/loratadine/how-and-when-to-take-loratadine/",
+};
+
+/** A dose nobody said has to be plain to see, and easy to change. */
+function doseNote(engine: Engine, d: Draft) {
+  if (!d.doseFrom) return undefined;
+  const std = engine.STANDARD[String(d.values.name)];
+  return (
+    <p className="rounded-xl bg-muted p-3 text-sm">
+      {d.doseFrom === "last" ? (
+        "You didn't say how much, so this is the same as last time. Change it if you took a different amount."
+      ) : (
+        <>
+          {d.doseFrom === "strength" ? `You didn't say the strength, so this is the usual ${std?.mg}mg tablet. ` : "You didn't say how much, so this is a full adult dose of ordinary tablets. "}
+          Change it if you took something different.{" "}
+          {NHS_DOSES[String(d.values.name)] && (
+            <a href={NHS_DOSES[String(d.values.name)]} target="_blank" rel="noreferrer" className="font-medium underline">
+              NHS: {String(d.values.name).toLowerCase()} doses
+            </a>
+          )}
+        </>
+      )}
+    </p>
+  );
+}
+
+/** The dose was changed on the medicine's form after the headache it was for was saved: put the headache right too. */
+async function updateHeadache(engine: Engine, flow: Flow, med: Draft, saved: Entry) {
+  const head = flow.drafts.find((d) => d.id === med.for && d.tracker === "headache");
+  const id = head && flow.entries?.[head.id];
+  const [was, now] = [engine.medLine(med.values), engine.medLine(saved.values)];
+  if (!id || was === now) return;
+  const entry = await db.entries.get(id);
+  const line = entry?.values.medName;
+  if (!entry || entry.deletedAt || typeof line !== "string" || !line.includes(was)) return;
+  await saveEntry({ ...entry, values: { ...entry.values, medName: line.replace(was, () => now) } });
+  scheduleAutoSync();
 }
 
 /* ---------- The pop-up ---------- */
@@ -285,9 +334,9 @@ export function VoiceFlow({ engine, flow, open, onFlow, onClose, onAgain }: { en
     onFlow({ ...flow, ...next });
   };
   /** Once something is saved or left out, the steps before it can't be gone back to. */
-  const finish = (id: string, how: "saved" | "skipped") => {
+  const finish = (id: string, how: "saved" | "skipped", entry?: Entry) => {
     setTrail([]);
-    onFlow({ ...flow, done: { ...flow.done, [id]: how } });
+    onFlow({ ...flow, done: { ...flow.done, [id]: how }, ...(entry ? { entries: { ...flow.entries, [id]: entry.id } } : {}) });
   };
   const back = () => {
     const last = trail.at(-1);
@@ -363,8 +412,11 @@ export function VoiceFlow({ engine, flow, open, onFlow, onClose, onAgain }: { en
                 </div>
                 <TrackerForm
                   tracker={TRACKER_MAP[current.tracker]}
-                  start={{ values: current.values, at: current.at, allDay: current.allDay }}
-                  onSaved={() => finish(current.id, "saved")}
+                  start={{ values: current.values, at: current.at, allDay: current.allDay, notes: { dose: doseNote(engine, current) } }}
+                  onSaved={(entry) => {
+                    if (current.for) void updateHeadache(engine, flow, current, entry);
+                    finish(current.id, "saved", entry);
+                  }}
                   inDialog
                   saveLabel={left.length > 1 ? "Save and go to the next" : "Save"}
                 />

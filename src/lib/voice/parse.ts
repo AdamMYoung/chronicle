@@ -18,6 +18,8 @@ import { fuzzyHits, type FuzzyHit } from "./fuzzy";
 import { findTime, findTimes, type TimeHit } from "./times";
 import { PART, clauses } from "./segment";
 import { settle, tidy } from "./tidy";
+import { doseOf, type DoseFrom } from "./doses";
+import { link } from "./link";
 
 export interface Draft {
   id: string;
@@ -33,6 +35,10 @@ export interface Draft {
    * fuzzy pass that waits for a yes (`suggestField`, `suggestValue`, `suggestLabel`; `rejected` once refused).
    */
   hint?: Record<string, string>;
+  /** For a medicine: the id of the entry it was taken for. */
+  for?: string;
+  /** For a medicine: the dose is an assumption, and this is where it came from. The form says so. */
+  doseFrom?: DoseFrom;
 }
 
 export interface Question {
@@ -312,7 +318,10 @@ function headache(t: string, ctx: Ctx): Part[] {
   const mins = durationsMin(t);
   if (mins.length && /\b(?:for|lasted|lasting)\b/.test(t)) values.durationHours = Math.round((mins[0] / 60) * 2) / 2;
   const classes = new Set<string>();
-  for (const d of DRUGS) if (d.headacheClass && new RegExp(`\\b(?:${d.re})\\b`).test(t)) classes.add(d.headacheClass);
+  for (const m of t.matchAll(ANY_DRUG)) {
+    const c = DRUGS.find((d) => new RegExp(`^(?:${d.re})$`).test(m[0]))?.headacheClass;
+    if (c) classes.add(c);
+  }
   if (/\bpainkillers?\b/.test(t)) classes.add("simple");
   if (classes.size) values.medClass = [...classes];
   const feel: string[] = [];
@@ -336,12 +345,15 @@ function medicines(t: string, ctx: Ctx): Part[] {
   const out: Part[] = [];
   const seen = new Set<string>();
   const dose = t.match(/(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|units?)\b/);
-  const mk = (name: string, kind?: string): Part => {
+  const spots = [...t.matchAll(ANY_DRUG)].map((m) => [m.index, m.index + m[0].length] as const);
+  const mk = (name: string, kind?: string, at?: number): Part => {
     const values: Record<string, FieldValue> = {};
     if (name) values.name = name;
-    if (dose) values.dose = `${dose[1]}${dose[2]}`;
+    const i = spots.findIndex(([s]) => s === at);
+    const { dose: amount, from } = i >= 0 ? doseOf(t, name, spots[i][0], spots[i][1], spots[i - 1]?.[1] ?? 0, spots[i + 1]?.[0] ?? t.length) : { dose: dose ? `${dose[1]}${dose[2]}` : undefined, from: undefined };
+    if (amount) values.dose = amount;
     if (kind) values.kind = kind;
-    return { tracker: "medication", values, ...timeOf(ctx) };
+    return { tracker: "medication", values, ...(from ? { doseFrom: from } : {}), ...timeOf(ctx) };
   };
   // A verb, then up to four words, then the medicine; any more named after it are part of the same list.
   let after = -1;
@@ -355,7 +367,7 @@ function medicines(t: string, ctx: Ctx): Part[] {
       const name = entry?.name || m[0].replace(/\b\w/g, (c) => c.toUpperCase());
       if (!entry || seen.has(name)) continue;
       seen.add(name);
-      out.push(mk(name, entry.kind));
+      out.push(mk(name, entry.kind, m.index));
     }
   }
   const doc = parsed(t);
@@ -364,7 +376,7 @@ function medicines(t: string, ctx: Ctx): Part[] {
     const bare = t.match(BARE_DRUG);
     if (bare && (ctx.tookVerb || dose || !!ctx.time || /^\d/.test(t) || t === bare[2]) && !BARE_DRUG_NOT.test(t)) {
       const entry = DRUGS.find((d) => new RegExp(`^(?:${d.re})$`).test(bare[2]));
-      if (entry) out.push(mk(entry.name || bare[2].replace(/\b\w/g, (c) => c.toUpperCase()), entry.kind));
+      if (entry) out.push(mk(entry.name || bare[2].replace(/\b\w/g, (c) => c.toUpperCase()), entry.kind, bare[1].length));
     }
   }
   if (!out.length) {
@@ -741,7 +753,7 @@ export function parseUtterance(raw: string, now: Date = new Date()): Draft[] {
   }
   // Quote what was said, not what it was taken for.
   const asSaid = (s: string) => doubtful.reduce((x, h) => x.replace(new RegExp(`\\b${h.word}\\b`), h.spoken), s);
-  return enrich(mergeSingles(drafts)).map((d) => sane(d.hint?.suggestField ? { ...d, source: asSaid(d.source) } : d));
+  return link(enrich(mergeSingles(drafts)), now).map((d) => sane(d.hint?.suggestField ? { ...d, source: asSaid(d.source) } : d));
 }
 
 /** Whatever was misheard, a value the form itself wouldn't allow is left out, so the person is asked instead. */
@@ -821,7 +833,7 @@ function mergeSingles(drafts: Draft[]): Draft[] {
   return out;
 }
 
-/** "Took ibuprofen" next to a headache fills in the headache's painkiller too. */
+/** Things said in one part that belong to another. */
 function enrich(drafts: Draft[]): Draft[] {
   // "Medium flow, a bit of cramping about a 3": cramps next to a period are the period's pain, not a body pain.
   const per = drafts.find((d) => d.tracker === "period");
@@ -850,17 +862,6 @@ function enrich(drafts: Draft[]): Draft[] {
   // "bloated after lunch" says when, not what this food was.
   const meals = new Set(drafts.flatMap((d) => MEALS.filter(([re]) => re.test(d.source.replace(/\b(?:after|before|until|till|since) (?:my )?(?:breakfast|lunch|dinner|supper)\b/g, ""))).map(([, m]) => m)));
   if (meals.size === 1 && drafts.length <= 4) for (const d of drafts) if (d.tracker === "food" && !d.values.meal) d.values.meal = [...meals][0];
-  const heads = drafts.filter((d) => d.tracker === "headache");
-  if (heads.length !== 1) return drafts;
-  const head = heads[0];
-  if (head.values.medClass) return drafts;
-  for (const med of drafts.filter((d) => d.tracker === "medication" && !d.hint?.suggestField)) {
-    const drug = DRUGS.find((d) => d.headacheClass && new RegExp(`\\b(?:${d.re})\\b`).test(med.source.toLowerCase()));
-    if (drug?.headacheClass) {
-      head.values.medClass = [drug.headacheClass];
-      if (med.values.name) head.values.medName = String(med.values.name) + (med.values.dose ? ` ${med.values.dose}` : "");
-    }
-  }
   return drafts;
 }
 
@@ -935,11 +936,12 @@ export function answerQuestion(d: Draft, field: string, answer: string): Draft {
     const rest = Object.fromEntries(Object.entries(d.hint!).filter(([k]) => !k.startsWith("suggest")));
     const settled = (values: Record<string, FieldValue>, extra: Record<string, string> = {}): Draft => {
       const hint = { ...rest, ...extra };
-      return { id: d.id, tracker: d.tracker, source: d.source, ...(d.at ? { at: d.at } : {}), ...(d.allDay ? { allDay: true } : {}), values, ...(Object.keys(hint).length ? { hint } : {}) };
+      return { id: d.id, tracker: d.tracker, source: d.source, ...(d.at ? { at: d.at } : {}), ...(d.allDay ? { allDay: true } : {}), ...(d.for ? { for: d.for } : {}), ...(d.doseFrom && values.dose ? { doseFrom: d.doseFrom } : {}), values, ...(Object.keys(hint).length ? { hint } : {}) };
     };
     if (YES.test(t)) return settled(field === "confirm" ? d.values : { ...d.values, [field]: field === "symptoms" ? suggestValue!.split(",") : suggestValue! });
     if (NO.test(t) && field === "confirm") return settled(d.values, { rejected: "1" });
-    if (NO.test(t)) return settled(d.values);
+    // A dose worked out for the wrong medicine goes with it.
+    if (NO.test(t)) return settled(d.doseFrom ? without(d.values, "dose") : d.values);
   }
   const f = TRACKER_MAP[d.tracker].fields.find((x) => x.id === field);
   if (!f) return d;
@@ -1005,7 +1007,11 @@ export function answerQuestion(d: Draft, field: string, answer: string): Draft {
       if (d.tracker === "medication" && field === "name") {
         // "it was ibuprofen", "metformin 500mg": the medicine, and the dose if it was said.
         const med = medicines(`took ${t.replace(/^(?:it was|it's|just|my|the|some)\s+/, "")}`, { now: new Date(), time: null });
-        if (med.length === 1 && med[0].values.name && t.split(" ").length <= 6) return answered({ name: med[0].values.name, ...(med[0].values.dose && !d.values.dose ? { dose: med[0].values.dose } : {}), ...(med[0].values.kind && !d.values.kind ? { kind: med[0].values.kind } : {}) });
+        if (med.length === 1 && med[0].values.name && t.split(" ").length <= 6) {
+          const said = d.values.dose && !d.doseFrom;
+          const base: Draft = said ? d : { ...d, values: without(d.values, "dose"), doseFrom: med[0].doseFrom };
+          return answered({ name: med[0].values.name, ...(med[0].values.dose && !said ? { dose: med[0].values.dose } : {}), ...(med[0].values.kind && !d.values.kind ? { kind: med[0].values.kind } : {}) }, base);
+        }
       }
       break;
     default:
@@ -1014,11 +1020,11 @@ export function answerQuestion(d: Draft, field: string, answer: string): Draft {
   if (isEmpty(value)) return d;
   return answered({ [field]: value });
 
-  function answered(filled: Record<string, FieldValue>): Draft {
-  const { hint, ...rest } = d;
+  function answered(filled: Record<string, FieldValue>, from: Draft = d): Draft {
+  const { hint, ...rest } = from;
   // Answering the question in your own words settles any guess made for that field.
   const kept = hint && field !== "location" ? Object.fromEntries(Object.entries(hint).filter(([k]) => !(field === hint.suggestField && k.startsWith("suggest")))) : undefined;
-  return { ...rest, ...(kept && Object.keys(kept).length ? { hint: kept } : {}), values: { ...d.values, ...filled } };
+  return { ...rest, ...(kept && Object.keys(kept).length ? { hint: kept } : {}), values: { ...from.values, ...filled } };
   }
 }
 
@@ -1033,16 +1039,18 @@ export function nextQuestion(drafts: Draft[]): { draft: Draft; question: Questio
 
 /** Put a tapped answer into every draft that is missing the same thing. */
 export function fillAll(drafts: Draft[], target: Draft, field: string, value: FieldValue): Draft[] {
-  return drafts.map((d) => {
+  return link(drafts.map((d) => {
     if (d.id !== target.id && !(d.tracker === target.tracker && isEmpty(d.values[field]) && !d.hint && questionsFor(d).some((q) => q.field === field))) return d;
     const { hint, ...rest } = d;
     // A tapped answer settles any guess or half-known side for that field.
     const kept = Object.fromEntries(Object.entries(hint ?? {}).filter(([k]) => !(hint?.suggestField === field && k.startsWith("suggest")) && !(field === "location" && k === "region")));
     return { ...rest, ...(Object.keys(kept).length ? { hint: kept } : {}), values: { ...d.values, [field]: value } };
-  });
+  }));
 }
 
 /** Apply an answer to every draft that is missing the same thing (two naps, one length). */
 export function answerAll(drafts: Draft[], target: Draft, field: string, answer: string): Draft[] {
-  return drafts.map((d) => (d.id === target.id || (d.tracker === target.tracker && isEmpty(d.values[field]) && questionsFor(d).some((q) => q.field === field)) ? answerQuestion(d, field, answer) : d));
+  const after = drafts.map((d) => (d.id === target.id || (d.tracker === target.tracker && isEmpty(d.values[field]) && questionsFor(d).some((q) => q.field === field)) ? answerQuestion(d, field, answer) : d));
+  // Knowing the medicine, or where it hurts, can settle what it was for.
+  return after.some((d, i) => d !== drafts[i]) ? link(after) : drafts;
 }

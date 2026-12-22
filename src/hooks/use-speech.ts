@@ -12,8 +12,20 @@ function ctor(): (RecognitionCtor & LocalCheck) | undefined {
 }
 
 const KEYBOARD = "You can type instead, or use the microphone key on your phone's keyboard.";
-const MESSAGES: Record<ListenError, string> = {
-  blocked: `Chronicle isn't allowed to use the microphone. You can allow it in your browser's site settings, then try again. ${KEYBOARD}`,
+/** Where to find a setting on this device. Safari only, so it is an iPhone, an iPad or a Mac. */
+function settings(iphone: string, mac: string) {
+  if (typeof navigator === "undefined") return iphone;
+  // An iPad says it is a Mac, but a Mac has no touch screen.
+  return /mac/i.test(navigator.userAgent) && !/iphone|ipad/i.test(navigator.userAgent) && navigator.maxTouchPoints < 2 ? mac : iphone;
+}
+const MESSAGES: Record<ListenError, string | (() => string)> = {
+  "speech-off": () =>
+    `Speech to text is turned off on this device. To turn it on, open ${settings("Settings, then General, then Keyboard, and turn on Enable Dictation", "System Settings, then Keyboard, and turn on Dictation")}. Then come back and try again. You can also type instead.`,
+  "speech-blocked": () =>
+    `Your browser isn't allowed to use speech recognition. To allow it, open ${settings("Settings", "System Settings")}, then Privacy & Security, then Speech Recognition, and turn it on for your browser. Then reload this page. You can also type instead.`,
+  "mic-blocked": () =>
+    `Your browser isn't allowed to use the microphone. To allow it, open ${settings("Settings", "System Settings")}, then Privacy & Security, then Microphone, and turn it on for your browser. Then reload this page. You can also type instead.`,
+  blocked: `Chronicle isn't allowed to use the microphone. You can allow it in your browser's settings for this site, then reload this page. ${KEYBOARD}`,
   unavailable: `This browser won't do speech to text here. ${KEYBOARD}`,
   "no-mic": `No microphone was found, or another app is using it. ${KEYBOARD}`,
   "nothing-heard": "I didn't hear anything. Tap the microphone to try again, or type instead.",
@@ -75,12 +87,17 @@ export function useSpeech(onText: (text: string) => void, { once = false }: { /*
     const l = new Listener(C, {
       local: () => localReady,
       permission: () => permission,
+      // Every browser on an iPhone is Safari underneath, and says Apple here.
+      asksMore: () => /apple/i.test(navigator.vendor),
       once: () => once,
       // Android sends the whole sentence again and again in one long session, so use short ones there.
       continuous: !once && !/android/i.test(navigator.userAgent),
       onState: setState,
       onText: (t) => cb.current(t),
-      onError: (e) => setError(MESSAGES[e]),
+      onError: (e) => {
+        const m = MESSAGES[e];
+        setError(typeof m === "string" ? m : m());
+      },
     });
     listener.current = l;
     // Never leave the microphone open in a tab nobody is looking at.
@@ -96,7 +113,7 @@ export function useSpeech(onText: (text: string) => void, { once = false }: { /*
   /** `already` is what is in the box, so talking adds to it. */
   const start = useCallback((already = "") => {
     setError(null);
-    setAsking(permission === "prompt" || permission === "unknown");
+    setAsking(permission !== "granted" || /apple/i.test(navigator.vendor));
     listener.current?.start(already);
   }, []);
   useEffect(() => {

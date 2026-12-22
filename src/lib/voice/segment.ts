@@ -149,9 +149,11 @@ const JOINED = new RegExp(`\\b(${PART}) and ((?:my |the |left |right |lower |upp
 export function clauses(text: string): string[] {
   // "neck and shoulders" is one complaint, so that "and" is not a break.
   let s = text;
+  // "Nurofen plus a coffee" is two things. "Nurofen plus" is the one with codeine.
+  s = s.replace(/\bnurofen plus (?=(?:an?|some|my|the|\d+)\b)/g, "nurofen, ");
   for (let i = 0; i < 2; i++) s = s.replace(JOINED, "$1 plus-part $2");
   const parts = cut(s)
-    .split(/\s*(?:[;!?,]|\.(?=\s|$)|\bbut\b|\bthen\b|\balso\b|\bplus\b(?!-)|\band\b|\bwhile\b|\bso\b(?! (?:tired|bad|sore|stiff|sick|low|bloated|dizzy|exhausted|anxious|stressed|painful|knackered|much|foggy|down|drained|itchy))|\bbecause\b)\s*/)
+    .split(/\s*(?:[;!?,]|\.(?=\s|$)|\bbut\b|\bthen\b|\balso\b|(?<!\bnurofen )\bplus\b(?!-)|\band\b|\bwhile\b|\bso\b(?! (?:tired|bad|sore|stiff|sick|low|bloated|dizzy|exhausted|anxious|stressed|painful|knackered|much|foggy|down|drained|itchy))|\bbecause\b)\s*/)
     .map((c) => c.replace(/plus-part/g, "and").replace(/^(?:um|er|erm|uh|oh|yeah|ok|okay|right|well|basically|anyway|honestly|actually|like|yes|now)\b(?! (?:hip|knee|shoulder|hand|foot|arm|leg|side|eye|ankle|wrist|elbow|calf|thigh|temple|day|one))\s*/, "").trim())
     .filter(Boolean);
   const out: string[] = [];

@@ -74,6 +74,8 @@ type DrugEntry = { words: string[]; name: string; kind?: "otc" | "prescribed" | 
  * "say it the way it was said, capitalised". `words` are the ways to say it, one tag each.
  */
 const DRUG_LIST: DrugEntry[] = [
+  // Has codeine in it, so it is not the same as ibuprofen.
+  { words: ["nurofen plus"], name: "Nurofen Plus", kind: "otc", headacheClass: "combination" },
   { words: ["ibuprofen", "nurofen"], name: "Ibuprofen", kind: "otc", headacheClass: "simple" },
   { words: ["paracetamol", "panadol", "calpol"], name: "Paracetamol", kind: "otc", headacheClass: "simple" },
   { words: ["aspirin"], name: "Aspirin", kind: "otc", headacheClass: "simple" },
