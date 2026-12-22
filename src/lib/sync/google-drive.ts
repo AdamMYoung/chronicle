@@ -32,7 +32,7 @@ type GoogleOAuth = {
         callback: (r: TokenResponse) => void;
         error_callback?: (e: { type: string; message?: string }) => void;
       }) => TokenClient;
-      revoke: (token: string, done?: () => void) => void;
+      revoke: (token: string, done?: (r: { successful: boolean }) => void) => void;
       hasGrantedAllScopes: (r: TokenResponse, ...scopes: string[]) => boolean;
     };
   };
@@ -273,10 +273,30 @@ export async function deleteCloudCopy() {
   await disconnectDrive();
 }
 
-export async function disconnectDrive() {
-  if (token && window.google) window.google.accounts.oauth2.revoke(token.value);
+/** Where people can take Chronicle's access away themselves. */
+export const GOOGLE_PERMISSIONS_URL = "https://myaccount.google.com/permissions";
+
+/** Ask Google to end Chronicle's access. Only possible while we hold a token. */
+function revokeAccess(): Promise<boolean> {
+  const oauth = window.google?.accounts?.oauth2;
+  if (!oauth || !token || token.expires <= Date.now()) return Promise.resolve(false);
+  const value = token.value;
+  return new Promise((resolve) => {
+    // Google may never answer, offline for example.
+    const giveUp = setTimeout(() => resolve(false), 5000);
+    oauth.revoke(value, (r) => {
+      clearTimeout(giveUp);
+      resolve(!!r?.successful);
+    });
+  });
+}
+
+/** Disconnect this device. `revoked` is false if Google still lists Chronicle as having access. */
+export async function disconnectDrive(): Promise<{ revoked: boolean }> {
+  const revoked = await revokeAccess();
   setToken(null);
   await setMeta("driveConnected", false);
+  return { revoked };
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;

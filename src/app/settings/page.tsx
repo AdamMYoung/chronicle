@@ -11,7 +11,7 @@ import { moveTo } from "@/lib/gestures";
 import { wipeAllData } from "@/lib/db";
 import { createBackupFile, restoreBackupFile, shareOrDownload } from "@/lib/sync/backup-file";
 import { PassphraseRequiredError } from "@/lib/sync/snapshot";
-import { connectDrive, deleteCloudCopy, disconnectDrive, driveConfigured, preloadGis, syncNow } from "@/lib/sync/google-drive";
+import { GOOGLE_PERMISSIONS_URL, connectDrive, deleteCloudCopy, disconnectDrive, driveConfigured, preloadGis, syncNow } from "@/lib/sync/google-drive";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,6 +109,8 @@ function GoogleDrive() {
   const pending = usePendingChanges() ?? 0;
   const hasAccess = useDriveAccess();
   const { busy, run } = useBusy();
+  /** Disconnected here, but Google still lists Chronicle. */
+  const [stillListed, setStillListed] = useState(false);
   // Get Google's sign-in ready before the tap, so the first tap opens it.
   const [gisReady, setGisReady] = useState(false);
   useEffect(() => {
@@ -130,6 +132,15 @@ function GoogleDrive() {
         Keeps a copy in a hidden app folder in <em>your</em> Google Drive and keeps your devices in step. Your browser talks to Google directly. Chronicle has no
         server and can only see the one file it creates, not the rest of your Drive.
       </p>
+      {!connected && stillListed && (
+        <p role="status" className="text-sm">
+          Chronicle is disconnected on this device. To remove its access to your Google Drive, visit{" "}
+          <a href={GOOGLE_PERMISSIONS_URL} target="_blank" rel="noreferrer" className="font-medium underline">
+            your Google Account
+          </a>
+          .
+        </p>
+      )}
       {!driveConfigured() ? (
         <Alert>
           <AlertDescription>Google Drive sync isn&apos;t set up on this copy of Chronicle (no Google client ID configured). Use file backup below instead.</AlertDescription>
@@ -149,7 +160,12 @@ function GoogleDrive() {
             <Button disabled={!!busy} onClick={() => run("sync", async () => { report(await syncNow()); })}>
               {busy === "sync" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Sync now
             </Button>
-            <Button variant="outline" disabled={!!busy} onClick={() => run("disc", async () => { await disconnectDrive(); toast.success("Disconnected. Your Drive copy is still there."); })}>
+            <Button variant="outline" disabled={!!busy} onClick={() =>
+                run("disc", async () => {
+                  setStillListed(!(await disconnectDrive()).revoked);
+                  toast.success("Disconnected. Your Drive copy is still there.");
+                })
+              }>
               Disconnect
             </Button>
             <ConfirmButton
