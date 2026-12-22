@@ -27,11 +27,13 @@ export type RecognitionCtor = new () => Recognition;
 
 export type ListenState = "idle" | "starting" | "listening" | "stopping";
 /** `speech-off`, `speech-blocked` and `mic-blocked` are device settings, which only Safari tells us about. */
-export type ListenError = "blocked" | "mic-blocked" | "speech-off" | "speech-blocked" | "unavailable" | "no-mic" | "nothing-heard" | "network" | "language" | "did-not-start" | "stopped";
+export type ListenError = "blocked" | "mic-blocked" | "speech-off" | "speech-blocked" | "unavailable" | "no-mic" | "nothing-heard" | "network" | "language" | "did-not-start" | "stopped" | "needs-consent";
 
 export interface ListenOptions {
   /** Is recognition on the device ready to use? If not, the browser's usual engine is used from the start. */
   local?: () => boolean;
+  /** May the sound leave the device? Asked before any engine that isn't on the device opens the microphone. */
+  mayGoOnline?: () => boolean;
   /** "prompt" means the browser is about to ask, so a slow start is the person reading the question. */
   permission?: () => "granted" | "denied" | "prompt" | "unknown";
   /**
@@ -222,6 +224,8 @@ export class Listener {
     r.interimResults = true;
     r.continuous = this.o.continuous ?? true;
     if (this.useLocal && "processLocally" in r) r.processLocally = true;
+    // Every way into the usual engine comes through here, including falling back from the device.
+    else if (this.o.mayGoOnline && !this.o.mayGoOnline()) return this.finish("needs-consent");
     const openedAt = Date.now();
     let heard = false;
     let problem: string | null = null;
@@ -268,7 +272,7 @@ export class Listener {
   /** The browser stopped listening without being asked to. */
   private ended(problem: string | null, heard: boolean, lasted: number, detail: string) {
     if (this.useLocal && problem && problem !== "no-speech" && problem !== "aborted" && problem !== "not-allowed") {
-      // On-device recognition let us down: use the browser's usual engine.
+      // On-device recognition let us down: use the browser's usual engine, if that is allowed.
       this.useLocal = false;
       return this.open();
     }

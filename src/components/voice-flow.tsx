@@ -9,6 +9,7 @@ import { scheduleAutoSync } from "@/lib/sync/google-drive";
 import type { Draft, Question } from "@/lib/voice/engine";
 import { db, saveEntry, type Entry, type FieldValue } from "@/lib/db";
 import { useSpeech } from "@/hooks/use-speech";
+import { SpeechConsent } from "@/components/speech-consent";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FieldInput, TrackerForm, useRecentSymptoms } from "@/components/tracker-form";
@@ -244,9 +245,22 @@ function Ask({ draft, question, onWords, onValue, onPass }: { draft: Draft; ques
         {speech.error && <p className="text-sm text-destructive">{speech.error}</p>}
       </div>
 
+      {speech.needsConsent && (
+        <SpeechConsent
+          onYes={() => {
+            setText("");
+            setMissed(false);
+            speech.allow();
+          }}
+          onNo={() => {
+            speech.decline();
+            document.getElementById("voice-answer")?.focus();
+          }}
+        />
+      )}
       <div className="flex flex-wrap gap-2">
-        {speech.supported && field?.type !== "text" && field?.type !== "textarea" && (
-          <Button type="button" size="lg" variant={speech.listening ? "destructive" : "outline"} className="h-12 flex-1 text-base" disabled={speech.state === "stopping"} onClick={() => (speech.state === "starting" ? speech.cancel() : speech.busy ? speech.stop() : (setText(""), setMissed(false), speech.start()))}>
+        {speech.supported && !speech.needsConsent && field?.type !== "text" && field?.type !== "textarea" && (
+          <Button type="button" size="lg" variant={speech.listening ? "destructive" : "outline"} className="h-12 flex-1 text-base" disabled={speech.state === "stopping"} onClick={() => (speech.state === "starting" ? speech.cancel() : speech.busy ? speech.stop() : speech.start() && (setText(""), setMissed(false)))}>
             {speech.state === "listening" ? (
               <>
                 <Square /> Stop

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { PageHeader } from "@/components/tracker-ui";
+import { SpeechConsent } from "@/components/speech-consent";
 import { VoiceFlow, newFlow, remaining, type Engine, type Flow } from "@/components/voice-flow";
 
 const EXAMPLES = [
@@ -115,6 +116,7 @@ export default function VoicePage() {
   const closeTalking = () => {
     finishing.current = false;
     speech.cancel();
+    speech.decline();
     setTalking(false);
   };
   const waiting = flow && !open ? remaining(flow).length : 0;
@@ -141,6 +143,15 @@ export default function VoicePage() {
 
         {speech.supported && (
           <div className="grid gap-2">
+            {speech.needsConsent && !talking ? (
+              <SpeechConsent
+                onYes={() => speech.allow(text)}
+                onNo={() => {
+                  speech.decline();
+                  box.current?.focus();
+                }}
+              />
+            ) : (
             <Button type="button" size="lg" variant={starting && !talking ? "outline" : "default"} className="h-16 w-full rounded-2xl text-lg" onClick={() => (starting ? speech.cancel() : talk())}>
               {starting && !talking ? (
                 <>
@@ -152,6 +163,7 @@ export default function VoicePage() {
                 </>
               )}
             </Button>
+            )}
             <div aria-live="polite" className="grid gap-2 empty:hidden">
               {starting && !talking && speech.asking && <p className="text-sm text-muted-foreground">If your browser asks, choose Allow. It may ask more than once. You can type below instead at any time.</p>}
               {starting && !talking && speech.slow && (
@@ -201,7 +213,7 @@ export default function VoicePage() {
         <p className="text-sm text-muted-foreground">
           {speech.supported === false
             ? "Your browser can't turn speech into text here, so type instead, or use the microphone key on your phone's keyboard. Chronicle works out what you mean on your device, with simple rules, not AI."
-            : "Chronicle works out what you mean on your device, with simple rules, not AI. Your browser turns speech into text: Chrome and Edge may send the sound to their own speech service to do that. Typing never leaves your device."}
+            : "Chronicle works out what you mean on your device, with simple rules, not AI. Your browser turns speech into text, and may send the sound to its maker (Google, Apple or Microsoft) to do that. Typed words stay on your device."}
         </p>
       </div>
 
@@ -243,13 +255,14 @@ export default function VoicePage() {
           ) : (
             <Textarea aria-label="What you said" className="max-h-[40dvh] min-h-24 text-lg" value={text} onChange={(e) => write(e.target.value)} placeholder="You can type here too." />
           )}
+          {speech.needsConsent && talking && <SpeechConsent onYes={() => speech.allow(text)} onNo={speech.decline} />}
           <div className={`flex flex-wrap gap-2 ${talking ? "" : "invisible"}`}>
             {speech.slow && (
               <Button type="button" size="lg" variant="outline" className="h-12 flex-1 text-base" onClick={() => speech.restart(text)}>
                 <Mic /> Try again
               </Button>
             )}
-            {!speech.busy && (
+            {!speech.busy && !speech.needsConsent && (
               <Button type="button" size="lg" variant="outline" className="h-12 flex-1 text-base" onClick={() => speech.start(text)}>
                 <Mic /> {speech.error ? "Try again" : "Keep talking"}
               </Button>

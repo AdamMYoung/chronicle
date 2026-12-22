@@ -224,6 +224,65 @@ describe("on-device recognition", () => {
   });
 });
 
+describe("sound leaving the device", () => {
+  it("does not open the microphone with the usual engine without a yes", () => {
+    let started = 0;
+    Fake.onStart = () => started++;
+    const { l, states, errors } = setup({ mayGoOnline: () => false });
+    l.start();
+    expect(started).toBe(0);
+    expect(errors).toEqual(["needs-consent"]);
+    expect(states.at(-1)).toBe("idle");
+  });
+
+  it("needs no yes on the device", () => {
+    const { l, states, errors } = setup({ local: () => true, mayGoOnline: () => false });
+    l.start();
+    expect(last().processLocally).toBe(true);
+    expect(states.at(-1)).toBe("listening");
+    expect(errors).toEqual([]);
+    l.cancel();
+  });
+
+  it("does not fall back from the device to the usual engine without a yes", () => {
+    let started = 0;
+    Fake.onStart = (f) => (started++, opens(f));
+    const { l, errors, states } = setup({ local: () => true, mayGoOnline: () => false });
+    l.start();
+    last().fail("language-not-supported");
+    expect(started).toBe(1);
+    expect(errors).toEqual(["needs-consent"]);
+    expect(states.at(-1)).toBe("idle");
+  });
+
+  it("opens from the tap that gave the yes", () => {
+    let yes = false;
+    let started = 0;
+    Fake.onStart = (f) => (started++, opens(f));
+    const { l } = setup({ mayGoOnline: () => yes });
+    l.start();
+    yes = true;
+    l.start();
+    // No timers have run: start() was called inside start itself.
+    expect(started).toBe(1);
+    expect(l.isListening).toBe(true);
+    l.cancel();
+  });
+
+  it("asks when the device can't be told to keep the sound to itself", () => {
+    class Old extends Fake {
+      constructor() {
+        super();
+        delete (this as { processLocally?: boolean }).processLocally;
+      }
+    }
+    const errors: ListenError[] = [];
+    const l = new Listener(Old, { local: () => true, mayGoOnline: () => false, onState: () => {}, onText: () => {}, onError: (e) => errors.push(e) });
+    l.start();
+    expect(errors).toEqual(["needs-consent"]);
+  });
+});
+
 describe("carrying on", () => {
   it("keeps listening through pauses and keeps everything said", () => {
     const { l, text, errors } = setup();
