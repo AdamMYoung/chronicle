@@ -5,24 +5,37 @@ on:
   pull_request:
   schedule:
     - cron: "17 6 * * 1" # weekly link check
+permissions:
+  contents: read
 jobs:
   build:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npx next typegen
+      - run: npm run typecheck
+      # Some voice parser tests take longer than the usual 5 seconds on a small runner.
+      - run: npm test -- --testTimeout=30000
       - run: npm run build
+      # Reports only: a new advisory shouldn't stop an unrelated change.
+      - run: npm audit --audit-level=high
+        continue-on-error: true
   links:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
       - run: node scripts/check-links.mjs
