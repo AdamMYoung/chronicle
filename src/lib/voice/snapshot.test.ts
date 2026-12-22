@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CASES } from "./cases";
+import { BRAINDUMP, BRAINDUMP_2, BRAINDUMP_3 } from "./cases.braindump.all";
 import { HOLDOUT } from "./cases.holdout";
 import { snapshotOf } from "./eval";
 
@@ -15,6 +16,13 @@ const update = !!process.env.VOICE_SNAPSHOT;
 const dir = new URL("./__snapshots__/", import.meta.url);
 
 describe("parse snapshot", () => {
+  it("brain dumps parse exactly as the committed snapshot says", () => {
+    const file = new URL("parse-results.braindump.json", dir);
+    const now = snapshotOf([...BRAINDUMP, ...BRAINDUMP_2, ...BRAINDUMP_3]);
+    if (update || !existsSync(file)) writeFileSync(file, now);
+    else expect(now, "run `npm run voice:snapshot` to accept this change on purpose").toBe(readFileSync(file, "utf8"));
+  });
+
   it("main cases parse exactly as the committed snapshot says", () => {
     const file = new URL("parse-results.json", dir);
     const now = snapshotOf(CASES);

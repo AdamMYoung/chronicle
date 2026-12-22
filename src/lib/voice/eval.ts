@@ -50,7 +50,7 @@ export interface CaseResult {
   case: Case;
   drafts: Draft[];
   /** Per expected entry: matched or why not. */
-  matches: { expected: Expected; ok: boolean; why?: string; /** Right only as a "Did you mean" question. */ flagged?: boolean }[];
+  matches: { expected: Expected; ok: boolean; why?: string; /** Right only as a "Did you mean" question. */ flagged?: boolean; /** A value was filled in, and it was the wrong one. */ wrong?: boolean }[];
   /** Drafts that nothing expected. */
   extras: Draft[];
 }
@@ -66,7 +66,8 @@ export function runCase(c: Case): CaseResult {
       return { expected, ok: true, flagged };
     }
     const near = unused.find((d) => d.tracker === expected.tracker);
-    return { expected, ok: false, why: near ? mismatch(near, expected)! : "nothing found" };
+    const wrong = !!near && Object.entries(expected.values ?? {}).some(([k, v]) => near.values[k] !== undefined && !sameValue(near.values[k], v));
+    return { expected, ok: false, why: near ? mismatch(near, expected)! : "nothing found", wrong };
   });
   return { case: c, drafts, matches, extras: unused };
 }
@@ -78,13 +79,15 @@ export interface DiaryScore {
   /** Of the correct ones, how many only as a "Did you mean" question. */
   flagged: number;
   falsePositives: number;
+  /** Right diary, but a value filled in wrong without asking. The worst kind of mistake in a medical diary. */
+  wrong: number;
 }
 
 export function evaluate(cases: Case[] = CASES) {
   const results = cases.map(runCase);
   const scores = new Map<string, DiaryScore>();
   const score = (diary: string) => {
-    if (!scores.has(diary)) scores.set(diary, { diary, expected: 0, correct: 0, flagged: 0, falsePositives: 0 });
+    if (!scores.has(diary)) scores.set(diary, { diary, expected: 0, correct: 0, flagged: 0, falsePositives: 0, wrong: 0 });
     return scores.get(diary)!;
   };
   for (const r of results) {
@@ -93,12 +96,18 @@ export function evaluate(cases: Case[] = CASES) {
       s.expected++;
       if (m.ok) s.correct++;
       if (m.ok && m.flagged) s.flagged++;
+      if (m.wrong) s.wrong++;
     }
     for (const x of r.extras) score(x.tracker).falsePositives++;
   }
   const negatives = results.filter((r) => r.case.expect.length === 0);
+  const scoresList = [...scores.values()];
+  const sum = (k: "expected" | "correct" | "falsePositives" | "wrong") => scoresList.reduce((a, s) => a + s[k], 0);
   return {
     results,
+    totals: { expected: sum("expected"), correct: sum("correct"), extra: sum("falsePositives"), wrong: sum("wrong") },
+    /** Whole utterances where every entry came out right and nothing was made up. */
+    exact: results.filter((r) => r.matches.every((m) => m.ok) && !r.extras.length).length,
     scores: [...scores.values()].sort((a, b) => a.diary.localeCompare(b.diary)),
     negatives: { total: negatives.length, clean: negatives.filter((r) => r.extras.length === 0).length },
   };
@@ -120,6 +129,8 @@ export function formatReport(title: string, report: ReturnType<typeof evaluate>)
   }
   lines.push(`${"all".padEnd(14)} ${String(exp).padStart(8)} ${String(ok).padStart(8)} ${pct(ok, exp).padStart(9)} ${"".padStart(7)} ${String(asked).padStart(13)}`);
   lines.push(`without the ones that were asked first: ${ok - asked}/${exp} (${pct(ok - asked, exp)})`);
+  lines.push(`whole utterances exactly right: ${report.exact}/${report.results.length} (${pct(report.exact, report.results.length)})`);
+  lines.push(`a wrong value filled in without asking: ${report.totals.wrong}/${exp} (${pct(report.totals.wrong, exp)})`);
   lines.push(`negative cases with nothing logged: ${report.negatives.clean}/${report.negatives.total}`);
   const misses = report.results.flatMap((r) => [
     ...r.matches.filter((m) => !m.ok).map((m) => `  MISS  "${r.case.say}" -> ${m.expected.tracker}: ${m.why}`),

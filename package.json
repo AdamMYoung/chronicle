@@ -10,7 +10,7 @@
     "preview": "npx serve out",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "voice:eval": "vitest run src/lib/voice/eval.test.ts",
+    "voice:eval": "VOICE_CASES=${VOICE_CASES:-500} vitest run --silent=false --reporter=verbose src/lib/voice/eval.test.ts",
     "voice:snapshot": "VOICE_SNAPSHOT=1 vitest run src/lib/voice/snapshot.test.ts"
   },
   "dependencies": {

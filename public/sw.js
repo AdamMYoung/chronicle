@@ -6,7 +6,7 @@
  */
 // v2: pages are cached by path only, never with a query string. The old cache is deleted on activate.
 const CACHE = "chronicle-v2";
-const CORE = ["/", "/log/", "/history/", "/calendar/", "/insights/", "/report/", "/settings/", "/manifest.webmanifest", "/icon.svg"];
+const CORE = ["/", "/log/", "/voice/", "/history/", "/calendar/", "/insights/", "/report/", "/settings/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));

@@ -108,6 +108,8 @@ function noon(d: Date, h = 12) {
 function toHit(r: ParsedResult, now: Date): TimeHit | null {
   const text = r.text;
   if (FUTURE.test(text)) return null;
+  // "for 20 minutes" is how long it lasted, not when it was.
+  if (/\b(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/.test(text) && !/\b(?:ago|earlier|before|back)\b/.test(text)) return null;
   const s = r.start;
   const tag = (r as unknown as { start: { tags(): Set<string> } }).start.tags();
   const explicitDay = /yesterday|\bdays? ago\b|\bday before\b|last night/.test(text) || WEEKDAY.test(text);

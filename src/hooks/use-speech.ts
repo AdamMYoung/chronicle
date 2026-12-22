@@ -1,99 +1,129 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Listener, type ListenError, type ListenState, type RecognitionCtor } from "@/lib/voice/listen";
 
-/** The parts of the browser's SpeechRecognition that we use (it isn't in TypeScript's DOM types). */
-interface Recognition {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  processLocally?: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start(): void;
-  stop(): void;
-  abort(): void;
-}
-type RecognitionCtor = new () => Recognition;
+type LocalCheck = { available?: (o: { langs: string[]; processLocally: boolean }) => Promise<string> };
 
-function ctor(): RecognitionCtor | undefined {
+function ctor(): (RecognitionCtor & LocalCheck) | undefined {
   if (typeof window === "undefined") return undefined;
   const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
-const MESSAGES: Record<string, string> = {
-  "not-allowed": "Chronicle can't use the microphone. You can allow it in your browser's settings, or type instead.",
-  "service-not-allowed": "This browser won't do speech to text here. You can type instead.",
-  "no-speech": "I didn't hear anything. Try again, or type instead.",
-  "audio-capture": "No microphone was found. You can type instead.",
-  network: "Speech to text needs a connection in this browser. You can type instead.",
-  "language-not-supported": "This browser can't do speech to text in English here. You can type instead.",
+const KEYBOARD = "You can type instead, or use the microphone key on your phone's keyboard.";
+const MESSAGES: Record<ListenError, string> = {
+  blocked: `Chronicle isn't allowed to use the microphone. You can allow it in your browser's site settings, then try again. ${KEYBOARD}`,
+  unavailable: `This browser won't do speech to text here. ${KEYBOARD}`,
+  "no-mic": `No microphone was found, or another app is using it. ${KEYBOARD}`,
+  "nothing-heard": "I didn't hear anything. Tap the microphone to try again, or type instead.",
+  network: `Speech to text needs a connection in this browser, and it couldn't get through. ${KEYBOARD}`,
+  language: `This browser can't do speech to text in English here. ${KEYBOARD}`,
+  "did-not-start": `The microphone didn't start. Tap to try again. ${KEYBOARD}`,
+  stopped: `Speech to text stopped working. Tap to try again. ${KEYBOARD}`,
 };
 
+/** Found out before anyone taps, so a tap can open the microphone straight away. */
+let localReady = false;
+let checked = false;
+let permission: "granted" | "denied" | "prompt" | "unknown" = "unknown";
+
+function checkAhead() {
+  if (checked) return;
+  checked = true;
+  const C = ctor();
+  void C?.available?.({ langs: ["en-GB"], processLocally: true })
+    .then((s) => {
+      localReady = s === "available";
+    })
+    .catch(() => {});
+  void navigator.permissions
+    ?.query({ name: "microphone" as PermissionName })
+    .then((p) => {
+      permission = p.state;
+      p.onchange = () => {
+        permission = p.state;
+      };
+    })
+    .catch(() => {});
+}
+
 /**
- * Speech to text through the browser's own SpeechRecognition. Where it isn't
- * there (`supported` is false) the page offers typing only. The words go
- * straight to `onText`; nothing is sent by Chronicle.
+ * Speech to text through the browser's own SpeechRecognition (see
+ * lib/voice/listen.ts for the retrying). Where it isn't there (`supported` is
+ * false) the page offers typing only. The words go straight to `onText`;
+ * nothing is sent by Chronicle.
  */
-export function useSpeech(onText: (text: string, final: boolean) => void) {
-  const [supported, setSupported] = useState(false);
-  const [listening, setListening] = useState(false);
+export function useSpeech(onText: (text: string) => void, { once = false }: { /** Stop at the first pause, for a short answer. */ once?: boolean } = {}) {
+  const [supported, setSupported] = useState<boolean | null>(null);
+  const [state, setState] = useState<ListenState>("idle");
   const [error, setError] = useState<string | null>(null);
-  const rec = useRef<Recognition | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const listener = useRef<Listener | null>(null);
   const cb = useRef(onText);
 
   useEffect(() => {
     cb.current = onText;
   });
   useEffect(() => {
+    const C = ctor();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser support is only known after hydration
-    setSupported(!!ctor());
-    return () => rec.current?.abort();
-  }, []);
-
-  const start = useCallback(() => {
-    const Ctor = ctor();
-    if (!Ctor) return;
-    setError(null);
-    const run = (local: boolean) => {
-      const r = new Ctor();
-      r.lang = "en-GB";
-      r.interimResults = true;
-      r.continuous = false;
-      // Ask for on-device recognition where the browser offers it. If the language
-      // pack isn't installed it refuses, and we fall back to the browser's usual engine.
-      if (local && "processLocally" in r) r.processLocally = true;
-      let retry = false;
-      r.onresult = (e) => {
-        let text = "";
-        let final = false;
-        for (let i = 0; i < e.results.length; i++) {
-          text += e.results[i][0].transcript;
-          final = e.results[i].isFinal;
-        }
-        cb.current(text, final);
-      };
-      r.onerror = (e) => {
-        if (local && e.error === "language-not-supported") retry = true;
-        else setError(MESSAGES[e.error] ?? "Speech to text stopped working. You can type instead.");
-      };
-      r.onend = () => {
-        if (retry) run(false);
-        else setListening(false);
-      };
-      rec.current = r;
-      try {
-        r.start();
-        setListening(true);
-      } catch {
-        setListening(false);
-      }
+    setSupported(!!C);
+    if (!C) return;
+    checkAhead();
+    const l = new Listener(C, {
+      local: () => localReady,
+      permission: () => permission,
+      once: () => once,
+      // Android sends the whole sentence again and again in one long session, so use short ones there.
+      continuous: !once && !/android/i.test(navigator.userAgent),
+      onState: setState,
+      onText: (t) => cb.current(t),
+      onError: (e) => setError(MESSAGES[e]),
+    });
+    listener.current = l;
+    // Never leave the microphone open in a tab nobody is looking at.
+    const hide = () => document.hidden && l.isListening && l.stop();
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      l.cancel();
+      listener.current = null;
     };
-    run(true);
-  }, []);
+  }, [once]);
 
-  const stop = useCallback(() => rec.current?.stop(), []);
-  return { supported, listening, error, start, stop };
+  /** `already` is what is in the box, so talking adds to it. */
+  const start = useCallback((already = "") => {
+    setError(null);
+    setAsking(permission === "prompt" || permission === "unknown");
+    listener.current?.start(already);
+  }, []);
+  useEffect(() => {
+    if (state !== "starting") return;
+    const t = setTimeout(() => setSlow(true), 5000);
+    return () => {
+      clearTimeout(t);
+      setSlow(false);
+    };
+  }, [state]);
+  const restart = useCallback((already = "") => listener.current?.restart(already), []);
+  const stop = useCallback(() => listener.current?.stop(), []);
+  const cancel = useCallback(() => listener.current?.cancel(), []);
+  return {
+    /** null until the page has loaded. */
+    supported,
+    state,
+    listening: state === "listening",
+    busy: state !== "idle",
+    /** The browser may be showing its "allow the microphone?" question. */
+    asking: asking && state === "starting",
+    /** Still not open after a few seconds, so offer another go. */
+    slow: slow && state === "starting",
+    error,
+    start,
+    restart,
+    stop,
+    cancel,
+  };
 }

@@ -1,14 +1,70 @@
 import { describe, expect, it } from "vitest";
 import { CASES } from "./cases";
+import { ANSWERS } from "./cases.answers";
+import { BRAINDUMP, BRAINDUMP_2, BRAINDUMP_3 } from "./cases.braindump.all";
 import { EVAL_NOW, runCase } from "./eval";
 import { answerAll, answerQuestion, nextQuestion, parseUtterance, questionsFor } from "./parse";
+import { TRACKER_MAP } from "../trackers";
 import { durationsMin, findScore, normalise } from "./numbers";
 
 describe("spoken cases: main table", () => {
-  it.each(CASES.map((c) => [c.say || "(silence)", c] as const))("%s", (_say, c) => {
+  it.each([...CASES, ...BRAINDUMP, ...BRAINDUMP_2, ...BRAINDUMP_3].map((c) => [c.say || "(silence)", c] as const))("%s", (_say, c) => {
     const r = runCase(c);
     expect(r.matches.filter((m) => !m.ok).map((m) => `${m.expected.tracker}: ${m.why}`)).toEqual([]);
     expect(r.extras.map((d) => `${d.tracker} ${JSON.stringify(d.values)}`)).toEqual([]);
+  });
+});
+
+describe("answers to the follow-up questions", () => {
+  it.each(ANSWERS.map((a) => [`${a.about} / ${a.field}: ${a.answer}`, a] as const))("%s", (_n, a) => {
+    const [d] = parseUtterance(a.about, EVAL_NOW());
+    expect(questionsFor(d).map((q) => q.field)).toContain(a.field);
+    expect(answerQuestion(d, a.field, a.answer).values[a.field]).toEqual(a.want);
+  });
+});
+
+describe("times nobody said", () => {
+  const now = EVAL_NOW();
+  const TIME_WORDS = /\b(?:now|am|pm|oclock|o'clock|ago|earlier|morning|mornin|afternoon|evening|night|nite|tonight|yesterday|breakfast|breakfst|brekkie|lunch|lunchtime|dinner|tea|\w+day|at \d|half past|quarter)\b|\d(?:am|pm)|:\d\d|midnight|noon|last week/i;
+  it("an entry only gets a time when one was said", () => {
+    for (const c of [...CASES, ...BRAINDUMP, ...BRAINDUMP_2, ...BRAINDUMP_3].filter((x) => !TIME_WORDS.test(x.say)))
+      for (const d of parseUtterance(c.say, now)) expect(d.at, `${c.say} -> ${d.tracker}`).toBeUndefined();
+  });
+  it("how long something lasted is not when it was", () => {
+    for (const s of ["napped for 20 minutes", "dozed for half an hour", "headache for 3 hours about a 5", "blacked out for a second", "slept 6 hours napped twice for 20 minutes energy a 3"])
+      for (const d of parseUtterance(s, now)) expect(d.at, `${s} -> ${d.tracker}`).toBeUndefined();
+  });
+  it("no entry is ever put in the future", () => {
+    for (const c of [...CASES, ...BRAINDUMP, ...BRAINDUMP_2, ...BRAINDUMP_3]) for (const d of parseUtterance(c.say, now)) if (d.at) expect(new Date(d.at).getTime(), c.say).toBeLessThanOrEqual(now.getTime());
+  });
+  it("last night's tablets do not drag today's pain back to last night", () => {
+    const d = parseUtterance("joints are sore today 5 out of 10 took methotrexate last night", now);
+    expect(d.find((x) => x.tracker === "pain")?.at).toBeUndefined();
+    expect(new Date(d.find((x) => x.tracker === "medication")!.at!).getHours()).toBe(22);
+  });
+  it("a time said first carries on until the next one", () => {
+    const d = parseUtterance("last night had a takeaway pizza and two beers this morning feel sick 5", now);
+    expect(d.map((x) => [x.tracker, new Date(x.at!).getHours()])).toEqual([["food", 22], ["drink", 22], ["symptom", 9]]);
+  });
+  it("yesterday's recap is for yesterday", () => {
+    expect(new Date(parseUtterance("yesterday was a good day", now)[0].at!).getDate()).toBe(9);
+  });
+  it("does not make up a wake-up time from how long someone slept", () => {
+    expect(parseUtterance("slept about four hours", now)[0].values).toEqual({ hours: 4 });
+  });
+});
+
+describe("impossible values are never filled in", () => {
+  const now = EVAL_NOW();
+  it.each(["slept 40 hours", "drank 90000 ml of water", "napped for 900 minutes", "headache 14 out of 10", "had a wee 99999 ml"])("%s", (say) => {
+    for (const d of parseUtterance(say, now))
+      for (const [k, v] of Object.entries(d.values)) {
+        const f = TRACKER_MAP[d.tracker].fields.find((x) => x.id === k);
+        if (typeof v === "number" && f && "max" in f && f.max !== undefined) expect(v, `${d.tracker}.${k}`).toBeLessThanOrEqual(f.max * (k === "amount" ? 3 : 1));
+      }
+  });
+  it("keeps 500ml as 500 ml", () => {
+    for (const s of ["add 500ml of water", "500ml water", "water 500ml", "drank 500 ml of water"]) expect(parseUtterance(s, now)[0].values.amount, s).toBe(500);
   });
 });
 
@@ -148,6 +204,11 @@ describe("did you mean", () => {
     expect(drafts[0].values.name).toBe("Co-codamol");
     expect(drafts[0].hint).toBeUndefined();
     expect(nextQuestion(drafts)).toBeNull();
+  });
+  it("a guessed medicine is not put on the headache either", () => {
+    const drafts = parseUtterance("headache about a 6 took coco damol", now);
+    expect(drafts.find((d) => d.tracker === "headache")?.values.medClass).toBeUndefined();
+    expect(drafts.find((d) => d.tracker === "medication")?.hint?.suggestLabel).toBe("co-codamol");
   });
   it("takes a different answer as typed, and a no as a plain question again", () => {
     const [d] = parseUtterance("took ibuprophen", now);

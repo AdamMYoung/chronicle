@@ -35,7 +35,7 @@ const TIME_SHORTCUTS = [
   { label: "Yesterday", ms: 24 * 60 * 60_000 },
 ];
 
-function useRecentSymptoms() {
+export function useRecentSymptoms() {
   return (
     useLiveQuery(async () => {
       const rows = await db.entries.where("type").equals("symptom").filter(isLive).reverse().limit(200).toArray();
@@ -46,7 +46,7 @@ function useRecentSymptoms() {
   );
 }
 
-function FieldInput({ field, value, onChange, recent }: { field: Field; value: FieldValue; onChange: (v: FieldValue) => void; recent: string[] }) {
+export function FieldInput({ field, value, onChange, recent }: { field: Field; value: FieldValue; onChange: (v: FieldValue) => void; recent: string[] }) {
   switch (field.type) {
     case "scale":
       return (
@@ -207,12 +207,17 @@ export function TrackerForm({
   initialAllDay,
   start,
   onSaved,
+  inDialog,
+  saveLabel,
 }: {
   tracker: Tracker;
   entry?: Entry;
   initialAllDay?: boolean;
   start?: FormStart;
   onSaved?: (saved: Entry) => void;
+  /** Inside a pop-up: the save bar sits at its bottom edge, and the reading links are left out. */
+  inDialog?: boolean;
+  saveLabel?: string;
 }) {
   const router = useRouter();
   const [values, setValues] = useState<Values>(entry?.values ?? start?.values ?? {});
@@ -248,7 +253,8 @@ export function TrackerForm({
       const when = allDay ? new Date(`${at.slice(0, 10)}T12:00`) : new Date(at);
       const saved = await saveEntry({ id: entry?.id, type: tracker.id, at: when.toISOString(), values: clean, allDay, note });
       scheduleAutoSync();
-      toast.success(entry ? "Entry updated" : `${tracker.short} logged`);
+      // In a pop-up the next step already shows it was saved, and a toast would cover it.
+      if (!inDialog) toast.success(entry ? "Entry updated" : `${tracker.short} logged`);
       if (onSaved) {
         onSaved(saved);
       } else if (another) {
@@ -369,9 +375,9 @@ export function TrackerForm({
       <SafetyNotes tracker={tracker} values={values} />
       {tracker.id === "standing" && <StandingSummary values={values} />}
 
-      <div className="sticky bottom-20 z-10 -mx-4 flex flex-wrap gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur lg:bottom-0">
+      <div className={`sticky z-10 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 backdrop-blur ${inDialog ? "bottom-0 bg-popover/95 pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "bottom-20 bg-background/95 lg:bottom-0"}`}>
         <Button type="submit" size="lg" className="h-11 flex-1 px-6 text-base sm:flex-none" disabled={saving}>
-          {entry ? "Save changes" : "Save"}
+          {entry ? "Save changes" : (saveLabel ?? "Save")}
         </Button>
         {!entry && !onSaved && (
           <Button type="button" size="lg" variant="outline" className="h-11 px-4 text-base" disabled={saving} onClick={() => save(true)}>
@@ -409,7 +415,7 @@ export function TrackerForm({
         )}
       </div>
 
-      <References tracker={tracker} />
+      {!inDialog && <References tracker={tracker} />}
     </form>
   );
 }

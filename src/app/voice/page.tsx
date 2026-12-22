@@ -1,237 +1,236 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Check, CircleHelp, Copy, Loader2, Mic, Square, X } from "lucide-react";
-import { toast } from "sonner";
-import { TRACKER_MAP } from "@/lib/trackers";
-import { summarise } from "@/lib/format";
-import type { Draft } from "@/lib/voice/engine";
-import type { Entry } from "@/lib/db";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Loader2, Mic, Square } from "lucide-react";
 import { useSpeech } from "@/hooks/use-speech";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { TrackerForm } from "@/components/tracker-form";
-import { PageHeader, TrackerIcon } from "@/components/tracker-ui";
-import { Mail } from "@/components/legal-page";
-
-/** The parser is loaded when the page opens, not with the rest of the app. */
-type Engine = typeof import("@/lib/voice/engine");
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { PageHeader } from "@/components/tracker-ui";
+import { VoiceFlow, newFlow, remaining, type Engine, type Flow } from "@/components/voice-flow";
 
 const EXAMPLES = [
-  "Had two coffees and a glass of water this morning",
-  "Bad headache on the left side, about a 7, took ibuprofen",
-  "Slept 6 hours, napped twice for 20 minutes",
-  "Energy was low today, about a 3",
+  "Slept 5 hours, headache about a 6, took two paracetamol and had a coffee",
+  "Tummy really bloated since lunch, had a cheese sandwich, energy about a 3",
+  "Napped twice for 20 minutes, mood 5, left knee's a 7",
 ];
 
-/** What the draft has so far, as a short line (reusing the History row's wording). */
-function describe(d: Draft) {
-  const t = TRACKER_MAP[d.tracker];
-  const fake = { id: d.id, type: d.tracker, at: d.at ?? "", day: "", values: d.values, createdAt: 0, updatedAt: 0, allDay: d.allDay } as Entry;
-  return summarise(fake) || t.description;
-}
-
-function Question({ engine, drafts, onAnswer }: { engine: Engine; drafts: Draft[]; onAnswer: (draft: Draft, field: string, text: string) => void }) {
-  const next = engine.nextQuestion(drafts);
-  const [text, setText] = useState("");
-  const speech = useSpeech((t) => setText(t));
-  if (!next) return null;
-  const { draft, question } = next;
-  const submit = () => {
-    if (!text.trim()) return;
-    onAnswer(draft, question.field, text);
-    setText("");
-  };
-  return (
-    <section className="grid gap-3 rounded-2xl border-2 border-primary/40 bg-secondary/40 p-4" aria-live="polite">
-      <p className="flex items-start gap-2 font-medium">
-        <CircleHelp className="mt-0.5 size-5 shrink-0 text-primary" />
-        <span>
-          {question.ask}
-          <span className="block text-sm font-normal text-muted-foreground">For your {TRACKER_MAP[draft.tracker].short.toLowerCase()} entry. You can also fill it in on the form below.</span>
-        </span>
-      </p>
-      {question.suggest && (
-        <div>
-          <Button type="button" size="lg" className="h-11 text-base" onClick={() => onAnswer(draft, question.field, "yes")}>
-            Yes, {question.suggest}
-          </Button>
-        </div>
-      )}
-      <div className="flex gap-2">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), submit())}
-          className="h-11 min-w-0 flex-1 rounded-lg border bg-background px-3 text-base"
-          aria-label="Your answer"
-          placeholder={question.suggest ? "Or type what it was" : "Type your answer"}
-        />
-        {speech.supported && (
-          <Button type="button" variant="outline" size="lg" className="h-11" onClick={speech.listening ? speech.stop : speech.start} aria-label={speech.listening ? "Stop listening" : "Answer by voice"}>
-            {speech.listening ? <Square /> : <Mic />}
-          </Button>
-        )}
-        <Button type="button" size="lg" className="h-11" onClick={submit}>
-          Answer
-        </Button>
-      </div>
-      {speech.error && <p className="text-sm text-destructive">{speech.error}</p>}
-    </section>
-  );
+/** The parser, fetched when the page opens. A bad connection gets a few goes before anyone has to do anything. */
+function useEngine() {
+  const [engine, setEngine] = useState<Engine | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const load = (go: number) => {
+      import("@/lib/voice/engine").then(
+        (e) => live && setEngine(e),
+        () => {
+          if (!live) return;
+          if (go >= 4) setFailed(true);
+          else timer = setTimeout(() => load(go + 1), go * 700);
+        },
+      );
+    };
+    load(1);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, []);
+  return { engine, failed };
 }
 
 export default function VoicePage() {
   const [text, setText] = useState("");
-  const [drafts, setDrafts] = useState<Draft[] | null>(null);
-  const [done, setDone] = useState<Record<string, boolean>>({});
-  const [version, setVersion] = useState<Record<string, number>>({});
-  const [said, setSaid] = useState("");
-  const [engine, setEngine] = useState<Engine | null>(null);
-  const speech = useSpeech((t) => setText(t));
+  const [flow, setFlow] = useState<Flow | null>(null);
+  const [open, setOpen] = useState(false);
+  /** The listening pop-up is up. */
+  const [talking, setTalking] = useState(false);
+  /** The words are ready and waiting to be read, for when the parser is still on its way. */
+  const [wanted, setWanted] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const { engine, failed } = useEngine();
+  const speech = useSpeech(setText);
 
-  useEffect(() => {
-    let live = true;
-    void import("@/lib/voice/engine").then((e) => live && setEngine(e));
-    return () => {
-      live = false;
-    };
+  const read = useCallback(() => {
+    setTalking(false);
+    setWanted(true);
   }, []);
+  useEffect(() => {
+    if (!wanted || !engine) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the parser may arrive after the words do
+    setWanted(false);
+    if (!text.trim()) return;
+    setFlow(newFlow(text, engine.parseUtterance(text)));
+    setOpen(true);
+  }, [wanted, engine, text]);
 
-  const run = () => {
-    if (!engine) return;
-    setDone({});
-    setVersion({});
-    setSaid(text);
-    setDrafts(engine.parseUtterance(text));
+  // "I'm done" closes the microphone; the words are read once it has shut, so the last few aren't lost.
+  const finishing = useRef(false);
+  useEffect(() => {
+    if (speech.state !== "idle" || !finishing.current) return;
+    finishing.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- waits for the browser's microphone to close
+    if (text.trim()) read();
+  }, [speech.state, text, read]);
+
+  const talk = () => {
+    finishing.current = false;
+    setTalking(true);
+    // Straight from the tap: some phones only open the microphone then.
+    speech.start(text);
   };
-  const copySaid = async () => {
-    try {
-      await navigator.clipboard.writeText(said);
-      toast.success("Copied. Nothing has been sent.");
-    } catch {
-      toast.error("Couldn't copy. You can select the text above and copy it yourself.");
-    }
+  const doneTalking = () => {
+    if (speech.busy) {
+      finishing.current = true;
+      speech.stop();
+    } else if (text.trim()) read();
   };
-  const open = (drafts ?? []).filter((d) => !done[d.id] && !d.hint?.rejected);
+  const closeTalking = () => {
+    finishing.current = false;
+    speech.cancel();
+    setTalking(false);
+  };
+  const waiting = flow && !open ? remaining(flow).length : 0;
 
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
         title="Say or type what to log"
-        description="Tell Chronicle what happened in your own words. It finds the diaries, fills in the forms and asks about anything missing. You check each one and tap Save."
+        description="Get it all out in one go, in any order. Chronicle finds the diaries, asks about anything missing, then takes you through each entry to check and save."
       />
 
-      <div className="grid gap-3">
-        <label htmlFor="say" className="text-base font-medium">
-          What do you want to log?
-        </label>
-        <Textarea
-          id="say"
-          className="min-h-24 text-base"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={`For example: "${EXAMPLES[0]}"`}
-        />
-        <div className="flex flex-wrap gap-2">
-          {speech.supported && (
-            <Button type="button" size="lg" variant={speech.listening ? "destructive" : "outline"} className="h-11 text-base" onClick={speech.listening ? speech.stop : speech.start}>
-              {speech.listening ? (
-                <>
-                  <Loader2 className="animate-spin" /> Listening… tap to stop
-                </>
-              ) : (
-                <>
-                  <Mic /> Start talking
-                </>
-              )}
+      <div className="grid gap-4">
+        {waiting > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-primary/40 bg-secondary/40 p-4">
+            <p className="min-w-0 flex-1 font-medium">{waiting === 1 ? "1 entry still to check" : `${waiting} entries still to check`}</p>
+            <Button type="button" className="h-11 text-base" onClick={() => setOpen(true)}>
+              Carry on
             </Button>
-          )}
-          <Button type="button" size="lg" className="h-11 text-base" onClick={run} disabled={!engine || !text.trim() || speech.listening}>
-            {engine ? "Fill in the forms" : "Getting ready…"}
+            <Button type="button" variant="ghost" className="h-11 text-base" onClick={() => setFlow(null)}>
+              Discard
+            </Button>
+          </div>
+        )}
+
+        {speech.supported && (
+          <Button type="button" size="lg" className="h-16 w-full rounded-2xl text-lg" onClick={talk}>
+            <Mic className="size-6" /> Start talking
+          </Button>
+        )}
+
+        <div className="grid gap-2">
+          <label htmlFor="say" className="text-base font-medium">
+            {speech.supported ? "Or type it" : "What do you want to log?"}
+          </label>
+          <Textarea ref={box} id="say" className="min-h-32 text-base" value={text} onChange={(e) => setText(e.target.value)} placeholder={`For example: ${EXAMPLES[0]}`} />
+          <Button type="button" size="lg" variant={speech.supported ? "outline" : "default"} className="h-12 text-base" onClick={read} disabled={!text.trim() || wanted}>
+            {wanted ? (
+              <>
+                <Loader2 className="animate-spin" /> Getting ready…
+              </>
+            ) : (
+              "Continue"
+            )}
           </Button>
         </div>
-        {speech.error && <p className="text-sm text-destructive">{speech.error}</p>}
-        <p className="text-sm text-muted-foreground">
-          {speech.supported
-            ? "Chronicle works out what you mean on your device, with simple rules, not AI. Your browser turns speech into text: Chrome and Edge may send the sound to their own speech service to do that. Typing never leaves your device."
-            : "Your browser can't turn speech into text here, so type instead. Chronicle works out what you mean on your device, with simple rules, not AI."}
-        </p>
-        <div className="flex flex-wrap gap-2" aria-label="Examples">
+
+        {failed && !engine && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/40 p-3 text-sm">
+            <p className="min-w-0 flex-1">Part of this page didn&apos;t load. Check your connection and reload. Copy anything you&apos;ve typed first.</p>
+            <Button type="button" variant="outline" className="h-11" onClick={() => window.location.reload()}>
+              Reload
+            </Button>
+          </div>
+        )}
+
+        <div className="grid gap-2">
+          <p className="text-sm font-medium text-muted-foreground">Try an example</p>
           {EXAMPLES.map((x) => (
-            <button key={x} type="button" onClick={() => setText(x)} className="min-h-9 rounded-full border bg-card px-3 text-left text-sm hover:bg-accent">
+            <button key={x} type="button" onClick={() => setText(x)} className="min-h-11 rounded-xl border bg-card px-3 py-2 text-left text-sm hover:bg-accent">
               {x}
             </button>
           ))}
         </div>
+
+        <p className="text-sm text-muted-foreground">
+          {speech.supported === false
+            ? "Your browser can't turn speech into text here, so type instead, or use the microphone key on your phone's keyboard. Chronicle works out what you mean on your device, with simple rules, not AI."
+            : "Chronicle works out what you mean on your device, with simple rules, not AI. Your browser turns speech into text: Chrome and Edge may send the sound to their own speech service to do that. Typing never leaves your device."}
+        </p>
       </div>
 
-      {drafts && (
-        <div className="mt-8 grid gap-6">
-          {drafts.length === 0 ? (
-            <div className="grid gap-3 rounded-2xl border border-dashed p-6 text-muted-foreground">
-              <p>
-                I couldn&apos;t find anything to log in that. Try saying what happened and how bad it was, like &ldquo;headache, about a 6&rdquo;, or pick a diary from the Log page.
-              </p>
-              <p className="text-sm">
-                If you think it should have worked, you can copy what you said and email it to <Mail />. Remove anything you would rather not share first. Nothing is sent or stored unless you send it yourself.
-              </p>
-              <div>
-                <Button type="button" variant="outline" className="h-11 text-base" onClick={copySaid}>
-                  <Copy /> Copy what I said
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <h2 className="text-lg font-semibold">
-                {drafts.length === 1 ? "Found 1 entry" : `Found ${drafts.length} entries`}
-                {open.length !== drafts.length && <span className="font-normal text-muted-foreground"> · {drafts.length - open.length} saved or skipped</span>}
-              </h2>
-              <Question
-                key={engine?.nextQuestion(open)?.question.field + (engine?.nextQuestion(open)?.draft.id ?? "")}
-                engine={engine!}
-                drafts={open}
-                onAnswer={(draft, field, answer) => {
-                  const updated = engine!.answerAll(drafts, draft, field, answer);
-                  setDrafts(updated);
-                  setVersion((v) => Object.fromEntries(updated.map((d) => [d.id, (v[d.id] ?? 0) + (d !== drafts.find((x) => x.id === d.id) ? 1 : 0)])));
-                }}
-              />
-              {drafts.map((d) => {
-                const tracker = TRACKER_MAP[d.tracker];
-                if (d.hint?.rejected) return null;
-                if (done[d.id]) {
-                  return (
-                    <p key={d.id} className="flex items-center gap-2 rounded-xl border bg-card p-3 text-sm">
-                      <Check className="size-4 text-primary" /> {tracker.name} saved
-                    </p>
-                  );
-                }
-                return (
-                  <section key={`${d.id}-${version[d.id] ?? 0}`} className="grid gap-4 rounded-2xl border bg-card p-4">
-                    <header className="flex items-start gap-3">
-                      <TrackerIcon tracker={tracker} />
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-semibold">{tracker.name}</h3>
-                        <p className="text-sm text-muted-foreground">&ldquo;{d.source}&rdquo;</p>
-                        <p className="text-sm">{describe(d)}</p>
-                      </div>
-                      <Button type="button" variant="ghost" size="sm" aria-label={`Skip ${tracker.name}`} onClick={() => setDone((x) => ({ ...x, [d.id]: true }))}>
-                        <X /> Skip
-                      </Button>
-                    </header>
-                    <TrackerForm
-                      tracker={tracker}
-                      start={{ values: d.values, at: d.at, allDay: d.allDay }}
-                      onSaved={() => setDone((x) => ({ ...x, [d.id]: true }))}
-                    />
-                  </section>
-                );
-              })}
-            </>
+      <Dialog open={talking} onOpenChange={(o) => !o && closeTalking()} disablePointerDismissal>
+        <DialogContent className="top-auto bottom-0 left-0 max-w-none translate-x-0 translate-y-0 gap-4 rounded-t-3xl rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-base sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl [&>[data-slot=dialog-close]]:size-11">
+          <div className="flex items-center gap-3 pr-10">
+            <span className={`grid size-12 shrink-0 place-items-center rounded-full ${speech.listening ? "bg-destructive/15 text-destructive motion-safe:animate-pulse" : "bg-muted text-muted-foreground"}`}>
+              {speech.state === "starting" || speech.state === "stopping" ? <Loader2 className="size-6 animate-spin" /> : <Mic className="size-6" />}
+            </span>
+            <DialogTitle className="text-xl font-semibold" aria-live="polite">
+              {!talking ? "Finishing…" : speech.state === "listening" ? "Listening" : speech.state === "starting" ? "Starting the microphone…" : speech.state === "stopping" ? "Finishing…" : speech.error ? "The microphone stopped" : "Paused"}
+            </DialogTitle>
+          </div>
+          <DialogDescription className="text-base">
+            {speech.slow
+              ? "This is taking a while. If your browser is asking, choose Allow. If not, tap Try again."
+              : speech.asking
+              ? "If your browser asks, choose Allow."
+              : speech.state === "listening"
+                ? "Say everything that happened, in any order. Pauses are fine."
+                : talking && speech.state === "idle" && !speech.error
+                  ? "Tap Keep talking to add more, or I'm done to carry on."
+                  : ""}
+          </DialogDescription>
+          {speech.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {speech.error}
+            </p>
           )}
-        </div>
+          {speech.busy ? (
+            <p className="max-h-[40dvh] min-h-24 overflow-y-auto rounded-xl border bg-card p-3 text-lg">{text || <span className="text-muted-foreground">Your words will show here.</span>}</p>
+          ) : (
+            <Textarea aria-label="What you said" className="max-h-[40dvh] min-h-24 text-lg" value={text} onChange={(e) => setText(e.target.value)} placeholder="You can type here too." />
+          )}
+          <div className={`flex flex-wrap gap-2 ${talking ? "" : "invisible"}`}>
+            {speech.slow && (
+              <Button type="button" size="lg" variant="outline" className="h-12 flex-1 text-base" onClick={() => speech.restart(text)}>
+                <Mic /> Try again
+              </Button>
+            )}
+            {!speech.busy && (
+              <Button type="button" size="lg" variant="outline" className="h-12 flex-1 text-base" onClick={() => speech.start(text)}>
+                <Mic /> {speech.error ? "Try again" : "Keep talking"}
+              </Button>
+            )}
+            <Button type="button" size="lg" className="h-12 flex-1 text-base" disabled={speech.state === "stopping" || (!text.trim() && !speech.busy)} onClick={doneTalking}>
+              {speech.busy && <Square />} I&apos;m done
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {flow && engine && (
+        <VoiceFlow
+          engine={engine}
+          flow={flow}
+          open={open}
+          onFlow={setFlow}
+          onClose={() => {
+            setOpen(false);
+            // Everything dealt with: clear the words, ready for next time.
+            if (flow.drafts.length && !remaining(flow).length) {
+              setText("");
+              setFlow(null);
+            }
+          }}
+          onAgain={(fresh) => {
+            setOpen(false);
+            setFlow(null);
+            if (fresh) setText("");
+            setTimeout(() => box.current?.focus(), 50);
+          }}
+        />
       )}
     </div>
   );

@@ -33,8 +33,8 @@ export function fold(word: string) {
     .replace(/(.)\1+/g, "$1");
 }
 
-/** Fuse scores run from 0 (identical) to 1. Lower is stricter; these were chosen on the cases in cases.ts. */
-export const THRESHOLD = { drug: 0.25, symptom: 0.2, headache: 0.2 } as const;
+/** Fuse scores run from 0 (identical) to 1. Lower is stricter; the slip count in `plausible` does most of the work. */
+export const THRESHOLD = { drug: 0.34, symptom: 0.34, headache: 0.34 } as const;
 const MAX_WORDS = { drug: 3, symptom: 1, headache: 1 } as const;
 const MIN_LETTERS = 5;
 
@@ -78,10 +78,16 @@ for (const w of [
 
 /** Edit distance between two short words. */
 function distance(a: string, b: string) {
+  let before: number[] = [];
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const row = [i];
-    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      // Two letters swapped ("headcahe") is one slip, not two.
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
+    }
+    before = prev;
     prev = row;
   }
   return prev[b.length];

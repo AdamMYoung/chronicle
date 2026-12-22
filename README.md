@@ -62,7 +62,17 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 
 **Quick logging.** Water, coffee and tea are one tap on the Today page, with today's totals. Medicines and other drinks you've logged before can be logged again in one tap too, with an Undo. Other diaries offer "start from a recent entry" to fill in the form with what you usually log (meals, headache pattern, sleep times), and every form has time shortcuts (now, 30 minutes ago, yesterday).
 
-**Say or type what to log.** The *Say or type what to log* page (linked from Today and Log) takes a sentence such as "slept 6 hours, napped twice for 20 minutes" or "bad headache on the left side about a 7, took ibuprofen". It works out which diaries are involved (several at once is fine), pre-fills each normal form for you to check and save, and asks short follow-up questions for anything a form needs that wasn't said. It uses plain rules, **not** an AI model or any remote service: the parsing runs on the device and typed text never leaves it. The rules are word lists plus three small libraries that run in the browser with no network: [chrono-node](https://github.com/wanasit/chrono) reads dates and times ("2 hours ago", "yesterday afternoon", "half past 8"), [compromise](https://github.com/spencermountain/compromise) tags words (number words, verb forms, negation, and Chronicle's medicine, drink, food and symptom lists), and [fuse.js](https://www.fusejs.io/) spots speech-recognition mangling ("ibuprophen", "coco damol", "migrane"). A guess from the fuzzy matcher is never filled in on its own: the entry is made with that field empty and the page asks "Did you mean ibuprofen?". The parser is loaded with a dynamic import, so only the `/voice` page downloads it. Speech to text uses the browser's own `SpeechRecognition`; where that doesn't exist the microphone button is hidden and typing still works. Note that some browsers (Chrome, Edge) send the audio to their maker's speech service to transcribe it. Chronicle asks for on-device recognition where offered, and says so on the page and in the privacy policy. Not covered: the lying and standing heart rate diary.
+**Say or type what to log.** The *Say or type what to log* page (linked from Today and Log) takes everything in one go, in any order: "slept 5 hours woke up with a headache about a 6 took two paracetamol had a coffee and some toast". It then opens as a series of pop-ups, one thing at a time:
+
+1. **What was found.** A list of the entries, so anything wrong can be taken out.
+2. **Questions.** For each entry, one question per step for anything the form needs that wasn't said ("Which side, left or right?"). Answer with a tap, by typing or by voice.
+3. **The form.** The normal diary form, filled in, to check and save. Then on to the next entry.
+
+Closing the pop-ups part way keeps the rest, with a *Carry on* button. Nothing is saved until Save is tapped.
+
+It uses plain rules, **not** an AI model or any remote service: the parsing runs on the device and typed text never leaves it. The rules are word lists plus three small libraries that run in the browser with no network: [chrono-node](https://github.com/wanasit/chrono) reads dates and times, [compromise](https://github.com/spencermountain/compromise) tags words, and [fuse.js](https://www.fusejs.io/) spots mangled medicine and symptom names ("ibuprophen", "coco damol", "migrane"). A guess at a medicine or symptom is never filled in on its own: the entry is made with that field empty and the page asks "Did you mean ibuprofen?". Everyday words ("enrgy", "shoudler", "brekfast") are put right quietly. A number the form itself wouldn't allow is dropped and asked for instead. The parser is loaded with a dynamic import, so only the `/voice` page downloads it.
+
+Speech to text uses the browser's own `SpeechRecognition`, wrapped by `src/lib/voice/listen.ts` so that one tap means "listen until I say stop": it retries if the microphone doesn't open, carries on after a pause, keeps everything already heard and always ends with a clear message. Where the browser has no speech to text, the microphone button is hidden and typing still works. Some browsers (Chrome, Edge) send the audio to their maker's speech service to transcribe it. Chronicle asks for on-device recognition where it is ready to use, and says so on the page and in the privacy policy. Not covered: the lying and standing heart rate diary.
 
 **Body map and head map.** Tap where it hurts on a front and back body, or on a face and the back of the head. Left and right are recorded, so one-sided headaches and pain patterns show clearly. Insights and the GP report turn them into heat maps.
 
@@ -109,7 +119,7 @@ npm run preview      # serves ./out
 | `npm run preview` | Serve the built `out/` folder locally |
 | `npm run lint` | Run ESLint |
 | `npm test` | Run the unit tests (Vitest) |
-| `npm run voice:eval` | Print how accurately the voice parser reads the main cases and the held-out set, per diary, with every case that came out wrong and why |
+| `npm run voice:eval` | Print how accurately the voice parser reads every set of cases, per diary, with what came out wrong and why. Set `VOICE_CASES=2000` for more generated ones |
 | `npm run voice:snapshot` | Rewrite the committed record of how every case parses (`src/lib/voice/__snapshots__/`), after a deliberate parser change |
 | `npm run typecheck` | Type-check the project (run `npx next typegen` once first) |
 | `npm run check:links` | Check every NHS, NICE and charity link still works |
@@ -188,11 +198,12 @@ src/
     insights.ts        on-device analysis
     migrations.ts      upgrades for older stored entries (tested)
     history-view.ts    remembers the History filter
-    voice/             voice logging: parse.ts (extractors, follow-up questions), times.ts
+    voice/             voice logging: listen.ts (keeps the microphone going), tidy.ts (spelling,
+                       text speak, changes of mind), segment.ts (splits run-on speech, drops what
+                       didn't happen), parse.ts (extractors, follow-up questions), times.ts
                        (chrono-node), nlp.ts (compromise setup), fuzzy.ts (fuse.js), numbers.ts,
                        lexicon.ts (word lists as data), engine.ts (the lazy-loaded entry point).
-                       cases.ts (main cases), cases.holdout.ts (held-out set), eval.ts and
-                       __snapshots__/ (per-case parse results)
+                       cases*.ts and generate.ts (test sentences), eval.ts and __snapshots__/
     seo.ts, site.ts    page metadata helpers and the site address
     db.ts              IndexedDB schema
     sync/              backup files, encryption, Google Drive
@@ -213,10 +224,22 @@ docs/screenshots/
 
 **Adding a voice example (a "case"):** add a line to `src/lib/voice/cases.ts`: `{ say: "took ibuprofen at 8am", expect: [e("medication", { name: "Ibuprofen" }, { at: "08:00" })] }`. `values` only needs the fields the case is about, `missing` lists what the form will still ask for, `suggest` says a "Did you mean ...?" is expected, and `expect: []` means nothing should be logged. Then:
 
-1. `npm run voice:eval` prints the main score (must stay at 100%, with every case checked by `npm test`) and the held-out score, with every miss and why.
-2. `npm run voice:snapshot` rewrites `src/lib/voice/__snapshots__/parse-results.json`. Look at the git diff: it shows exactly which utterances now parse differently. The snapshot test fails on any unrecorded change, so this step is deliberate.
+1. `npm run voice:eval` prints the scores (`cases.ts` and the brain dumps must stay at 100%, with every case checked by `npm test`), with every miss and why.
+2. `npm run voice:snapshot` rewrites the files in `src/lib/voice/__snapshots__/`. Look at the git diff: it shows exactly which utterances now parse differently. The snapshot test fails on any unrecorded change, so this step is deliberate.
 
-**The held-out set** (`src/lib/voice/cases.holdout.ts`) is 80 or so utterances written without looking at the parser, to say how it copes with wording nobody tuned it to. Never change the parser to make one of them pass. If one keeps failing, copy it into `cases.ts`, fix the parser there, and note it in the commit. Correct a case only when its expectation is genuinely wrong. Its floor in `eval.test.ts` is lower than the main one on purpose, and its snapshot never fails a run. Where the parser is only *asking* ("Did you mean ibuprofen?"), the held-out report counts the case as right and shows how many were asked first, with the strict score underneath.
+**The sets of cases:**
+
+| File | What it is | Tuned against? |
+| --- | --- | --- |
+| `cases.ts` | Short, one or two things at a time | Yes |
+| `cases.braindump.ts`, `2`, `3` | Brain dumps: several diaries at once, run-ons, typos, text speak, dialect, second-language English, changes of mind, and ordinary talk that must log nothing | Yes |
+| `cases.answers.ts` | Answers to the follow-up questions | Yes |
+| `generate.ts` | Any number of made-up brain dumps: phrases joined at random, then roughed up. The same seed gives the same cases | `TUNED_PIECES` only |
+| `cases.holdout.ts`, `cases.braindump.holdout.ts`, `HELD_OUT_PIECES` | Wording written without looking at the parser, to say how it copes with what nobody tuned it to | **No** |
+
+Never change the parser to make a held-out case pass. If one keeps failing, copy it into a tuned file, fix the parser there, and note it in the commit. Correct a held-out case only when its expectation is genuinely wrong. Their floors in `eval.test.ts` are lower on purpose, and their snapshot never fails a run.
+
+The report also counts **a wrong value filled in without asking**, which matters more than a miss: a missed entry can be added, a wrong one may go unnoticed. Cases only check the values they list, so when changing the parser read the snapshot diff for values nobody mentioned. Where the parser is only *asking* ("Did you mean ibuprofen?"), the case counts as right and is shown under "asked first".
 
 **Ids are stored in people's data.** Don't rename a diary, field, option, symptom or body-map region id once it has been released.
 
