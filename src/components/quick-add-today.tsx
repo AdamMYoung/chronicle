@@ -91,8 +91,9 @@ function Drinks() {
   const entries = useEntries({ from: today, to: today, types: ["drink", "bladder"] }) ?? [];
   const totals = drinkTotals(entries);
   // Other drinks this person has logged before, beyond the three standard buttons.
-  const extras = useRepeatOptions(tracker, 12)
-    .filter((o) => !QUICK_DRINKS.some((q) => q.type === o.values.type))
+  // One button for each, at the size they have most often: the same drink in two sizes looks like a mistake here.
+  const extras = useRepeatOptions(tracker, 50)
+    .filter((o, i, all) => !QUICK_DRINKS.some((q) => q.type === o.values.type) && all.findIndex((x) => x.values.type === o.values.type) === i)
     .slice(0, 3);
 
   const parts: string[] = [];

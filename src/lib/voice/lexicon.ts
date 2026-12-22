@@ -34,6 +34,7 @@ export const DRINK_TYPES: { type: string; words: string[]; ml: number; needsQty?
     { type: "decaf", words: ["decaf", "decaffeinated", "decaf coffee", "decaf tea", "decaffeinated coffee", "decaffeinated tea"], ml: 300 },
     { type: "herbal", words: ["herbal tea", "peppermint tea", "camomile tea", "chamomile tea", "fruit tea", "green tea", "ginger tea", "herbal"], ml: 300 },
     { type: "energy", words: ["energy drink", "red bull", "monster", "lucozade", "relentless"], ml: 330 },
+    { type: "electrolytes", words: ["electrolyte", "electrolyte drink", "electrolyte water", "rehydration drink"], ml: 250 },
     { type: "coffee", words: ["coffee", "espresso", "latte", "cappuccino", "flat white", "americano", "mocha", "cold brew", "macchiato", "frappe"], ml: 300 },
     { type: "tea", words: ["tea", "cuppa", "brew", "earl grey"], ml: 300 },
     { type: "water", words: ["water", "sparkling water"], ml: 250 },
@@ -107,7 +108,7 @@ const DRUG_LIST: DrugEntry[] = [
     kind: "prescribed",
   },
   {
-    words: ["vitamin a", "vitamin b", "vitamin c", "vitamin d", "vitamin e", "vitamin k", "vitamin b6", "vitamin b12", "vitamin d3", "multivitamin", "iron tablet", "iron", "ferrous sulphate", "ferrous fumarate", "folic acid", "folate", "magnesium", "calcium", "zinc", "b12", "omega 3", "omega3", "fish oil", "cod liver oil", "turmeric", "glucosamine", "evening primrose oil", "probiotic", "melatonin", "electrolyte", "salt tablet", "cbd oil"],
+    words: ["vitamin a", "vitamin b", "vitamin c", "vitamin d", "vitamin e", "vitamin k", "vitamin b6", "vitamin b12", "vitamin d3", "multivitamin", "iron tablet", "iron", "ferrous sulphate", "ferrous fumarate", "folic acid", "folate", "magnesium", "calcium", "zinc", "b12", "omega 3", "omega3", "fish oil", "cod liver oil", "turmeric", "glucosamine", "evening primrose oil", "probiotic", "melatonin", "electrolyte tablet", "salt tablet", "cbd oil"],
     name: "",
     kind: "supplement",
   },

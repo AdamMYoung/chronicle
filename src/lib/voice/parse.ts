@@ -62,7 +62,9 @@ const SIZE = /^(?:small|large|big|tall|huge)$/;
 const drinkVerb = (t: string) => hasVerb(t, DRINK_VERBS) || /\bcuppa\b|\bgot through\b|\bdowned\b|\bmade me\b|\bonly\b|\bjust\b/.test(t);
 
 function drinks(t0: string, ctx: Ctx): Part[] {
-  const t = t0.replace(/\bhot water bottles?\b|\blike water\b|\bwater (?:tablets?|works)\b|\bchippy tea\b|\b(?:for|my|cooked|made) tea\b(?= (?:i had|we had|with|and)|$)/g, "");
+  const t = t0.replace(/\bhot water bottles?\b|\blike water\b|\bwater (?:tablets?|works)\b|\bchippy tea\b|\b(?:for|my|cooked|made) tea\b(?= (?:i had|we had|with|and)|$)/g, "")
+    // One drink, not two: "a pint of water with electrolytes in it".
+    .replace(/\bwater with (?:some |my |added )?electrolytes?\b(?: in(?: it)?)?/g, "electrolytes");
   const out: Part[] = [];
   const allDayWords = ALL_DAY.test(t) || !!ctx.allDay;
   const doc = parsed(t);
@@ -384,7 +386,7 @@ function medicines(t: string, ctx: Ctx): Part[] {
       if (!out.length && !negatedBefore(doc, m)) out.push(mk(""));
     });
     const named = t.match(/\b(?:took|taken|popped)\s+my\s+([a-z][a-z-]{3,})\b/);
-    if (!out.length && named && !NOT_MEDS.test(`${named[1]}`) && !/^(?:meds|medication|medicine|medicines|tablets|pills|time|day|nap|mind|breath|dog|kids|mum|dad|daughter|son|wife|husband|temperature|blood|pulse|bath|shower|lunch|dinner|breakfast|coat|shoes|car|energy|sleep|headache|pain|last|first|usual|morning|evening|night)$/.test(named[1])) out.push(mk(named[1].replace(/^\w/, (c) => c.toUpperCase())));
+    if (!out.length && named && !NOT_MEDS.test(`${named[1]}`) && !/^(?:meds|medication|medicine|medicines|tablets|pills|time|day|nap|electrolytes?|mind|breath|dog|kids|mum|dad|daughter|son|wife|husband|temperature|blood|pulse|bath|shower|lunch|dinner|breakfast|coat|shoes|car|energy|sleep|headache|pain|last|first|usual|morning|evening|night)$/.test(named[1])) out.push(mk(named[1].replace(/^\w/, (c) => c.toUpperCase())));
   }
   return out;
 }

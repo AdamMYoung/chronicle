@@ -37,6 +37,7 @@ export const SYMPTOMS: Symptom[] = [
   { id: "headache", label: "Headache", group: "Pain" },
   { id: "migraine", label: "Migraine", group: "Pain" },
   { id: "abdominal-pain", label: "Tummy (abdominal) pain", group: "Pain" },
+  { id: "cramping", label: "Cramping", group: "Pain" },
   { id: "pelvic-pain", label: "Pelvic pain", group: "Pain" },
   { id: "back-pain", label: "Back pain", group: "Pain" },
   { id: "widespread-pain", label: "Pain all over", group: "Pain" },

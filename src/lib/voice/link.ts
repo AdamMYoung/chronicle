@@ -10,7 +10,7 @@ const FOR_SYMPTOM: [RegExp, string[]][] = [
   [/^(?:gaviscon|rennie|antacid|pepto bismol)s?$/i, ["reflux"]],
   [/^(?:imodium|loperamide|dioralyte)s?$/i, ["diarrhoea"]],
   [/^(?:senna|dulcolax|fybogel|laxido|laxative)s?$/i, ["constipation"]],
-  [/^(?:buscopan|peppermint oil)s?$/i, ["abdominal-pain", "bloating"]],
+  [/^(?:buscopan|peppermint oil)s?$/i, ["abdominal-pain", "cramping", "bloating"]],
   [/^(?:cetirizine|loratadine|fexofenadine|piriton|antihistamine)s?$/i, ["rash"]],
 ];
 
@@ -30,7 +30,7 @@ function reasonFor(d: Draft, name: string, isPainkiller: boolean): string | unde
     }
     if (d.tracker !== "symptom") return undefined;
   }
-  const ids = isPainkiller ? ["fever", "joint-pain", "muscle-pain", "abdominal-pain"] : (FOR_SYMPTOM.find(([re]) => re.test(name))?.[1] ?? []);
+  const ids = isPainkiller ? ["fever", "joint-pain", "muscle-pain", "abdominal-pain", "cramping"] : (FOR_SYMPTOM.find(([re]) => re.test(name))?.[1] ?? []);
   if (d.tracker === "bowel") {
     if (ids.includes("diarrhoea") && Number(d.values.bristol) >= 6) return "Diarrhoea";
     if (ids.includes("constipation") && Number(d.values.bristol) <= 2) return "Constipation";

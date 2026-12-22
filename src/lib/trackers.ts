@@ -306,6 +306,7 @@ export const TRACKERS: Tracker[] = [
           { value: "squash", label: "Squash or juice" },
           { value: "fizzy", label: "Fizzy drink" },
           { value: "energy", label: "Energy drink" },
+          { value: "electrolytes", label: "Electrolytes" },
           { value: "milk", label: "Milk or milky drink" },
           { value: "alcohol", label: "Alcohol" },
           { value: "other", label: "Other" },
