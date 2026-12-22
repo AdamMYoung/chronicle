@@ -12,6 +12,7 @@ import { useSpeech } from "@/hooks/use-speech";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FieldInput, TrackerForm, useRecentSymptoms } from "@/components/tracker-form";
+import { SwipeRow } from "@/components/swipe-row";
 import { TrackerIcon } from "@/components/tracker-ui";
 import { Mail } from "@/components/legal-page";
 
@@ -81,7 +82,9 @@ function Found({ entries, said, onRemove, onStart, onChange }: { entries: Draft[
         {entries.map((d) => {
           const t = TRACKER_MAP[d.tracker];
           return (
-            <li key={d.id} className="flex items-center gap-3 rounded-xl border bg-card p-3">
+            <li key={d.id}>
+            <SwipeRow left={{ label: "Take out", icon: Trash2, danger: true, leaves: true, run: () => onRemove(d.id) }} className="border [--row-bg:var(--card)]">
+            <div className="flex items-center gap-3 p-3">
               <TrackerIcon tracker={t} />
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{t.name}</p>
@@ -90,6 +93,8 @@ function Found({ entries, said, onRemove, onStart, onChange }: { entries: Draft[
               <Button type="button" variant="ghost" className="size-11" aria-label={`Take out ${t.name}: ${d.source}`} onClick={() => onRemove(d.id)}>
                 <Trash2 />
               </Button>
+            </div>
+            </SwipeRow>
             </li>
           );
         })}

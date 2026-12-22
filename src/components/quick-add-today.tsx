@@ -2,17 +2,60 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Clock, Plus } from "lucide-react";
+import type { FieldValue } from "@/lib/db";
 import { TRACKER_MAP, fieldOptionLabel, type Tracker } from "@/lib/trackers";
 import { QUICK_DRINKS, drinkTotals, formatMl } from "@/lib/drinks";
 import { todayKey } from "@/lib/format";
 import { useEntries } from "@/hooks/use-data";
 import { useRepeatOptions } from "@/hooks/use-repeat";
-import { logRepeat } from "./quick-repeat";
+import { logRepeat } from "@/lib/entry-actions";
+import { useLongPress } from "@/hooks/use-long-press";
+import { buzz } from "@/lib/gestures";
+import { BottomSheet, sheetRow } from "@/components/ui/bottom-sheet";
 import { TrackerIcon } from "./tracker-ui";
 
 const pill =
-  "inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm font-medium transition-colors hover:bg-accent";
+  "inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm font-medium transition hover:bg-accent active:scale-95 active:bg-accent";
+
+const EARLIER = [
+  { label: "15 minutes ago", mins: 15 },
+  { label: "30 minutes ago", mins: 30 },
+  { label: "1 hour ago", mins: 60 },
+  { label: "2 hours ago", mins: 120 },
+  { label: "4 hours ago", mins: 240 },
+];
+
+/** Tap to log it now. Hold for something you had earlier and forgot to log. */
+function QuickPill({ tracker, option, children }: { tracker: Tracker; option: { label: string; values: Record<string, FieldValue> }; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const hold = useLongPress(() => setOpen(true));
+  const log = (mins: number) => {
+    buzz();
+    setOpen(false);
+    void logRepeat(tracker, option, mins);
+  };
+  return (
+    <>
+      <button type="button" onClick={() => log(0)} className={`touch-row ${pill}`} {...hold}>
+        <Plus className="size-3.5 shrink-0" />
+        {children}
+      </button>
+      <BottomSheet open={open} onOpenChange={setOpen} title={option.label} description="When was it?">
+        <div className="-mx-2 grid gap-0.5">
+          <button type="button" className={sheetRow} onClick={() => log(0)}>
+            <Plus className="text-primary" /> Now
+          </button>
+          {EARLIER.map((e) => (
+            <button key={e.mins} type="button" className={sheetRow} onClick={() => log(e.mins)}>
+              <Clock className="text-primary" /> {e.label}
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
+    </>
+  );
+}
 
 function RowTitle({ tracker, children }: { tracker: Tracker; children: React.ReactNode }) {
   return (
@@ -32,10 +75,9 @@ function Medicines() {
       <RowTitle tracker={tracker}>Took a medicine?</RowTitle>
       <div className="flex min-w-0 flex-wrap gap-2">
         {options.map((o) => (
-          <button key={o.key} type="button" onClick={() => logRepeat(tracker, o)} className={pill}>
-            <Plus className="size-3.5 shrink-0" />
+          <QuickPill key={o.key} tracker={tracker} option={o}>
             <span className="truncate">{o.label}</span>
-          </button>
+          </QuickPill>
         ))}
       </div>
     </div>
@@ -70,30 +112,15 @@ function Drinks() {
       </div>
       <div className="flex min-w-0 flex-wrap gap-2">
         {QUICK_DRINKS.map((q) => (
-          <button
-            key={q.type}
-            type="button"
-            onClick={() =>
-              logRepeat(tracker, {
-                key: q.type,
-                label: `${q.label} (${q.size}, ${q.amount} ml)`,
-                values: { type: q.type, amount: q.amount },
-                count: 0,
-                lastAt: "",
-              })
-            }
-            className={pill}
-          >
-            <Plus className="size-3.5 shrink-0" />
+          <QuickPill key={q.type} tracker={tracker} option={{ label: `${q.label} (${q.size}, ${q.amount} ml)`, values: { type: q.type, amount: q.amount } }}>
             {q.label}
             <span className="font-normal text-muted-foreground">{q.size}</span>
-          </button>
+          </QuickPill>
         ))}
         {extras.map((o) => (
-          <button key={o.key} type="button" onClick={() => logRepeat(tracker, o)} className={pill}>
-            <Plus className="size-3.5 shrink-0" />
+          <QuickPill key={o.key} tracker={tracker} option={o}>
             <span className="truncate">{o.label}</span>
-          </button>
+          </QuickPill>
         ))}
         <Link href="/log/drink/" className={`${pill} text-muted-foreground`}>
           Other…
@@ -122,10 +149,9 @@ function Naps() {
       </div>
       <div className="flex min-w-0 flex-wrap gap-2">
         {options.map((o) => (
-          <button key={o.key} type="button" onClick={() => logRepeat(tracker, o)} className={pill}>
-            <Plus className="size-3.5 shrink-0" />
+          <QuickPill key={o.key} tracker={tracker} option={o}>
             <span className="truncate">{o.label}</span>
-          </button>
+          </QuickPill>
         ))}
         <Link href="/log/nap/" className={`${pill} text-muted-foreground`}>
           Log a nap…
@@ -172,6 +198,7 @@ export function QuickAddToday({ visible }: { visible: string[] }) {
       {showDrinks && <Drinks />}
       {showNaps && <Naps />}
       {showMeds && <Medicines />}
+      {(showDrinks || showNaps || showMeds) && <p className="text-xs text-muted-foreground">Had it earlier? Press and hold a button to pick a time.</p>}
     </div>
   );
 }

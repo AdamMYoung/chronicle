@@ -23,8 +23,12 @@ export function useEntries(opts: { from?: string; to?: string; types?: TrackerId
   ) as Entry[] | undefined;
 }
 
+/** undefined while loading, null if it isn't there (or was deleted). */
 export function useEntry(id: string | null | undefined) {
-  return useLiveQuery(async () => (id ? db.entries.get(id) : undefined), [id]);
+  return useLiveQuery(async () => {
+    const e = id ? await db.entries.get(id) : undefined;
+    return e && isLive(e) ? e : null;
+  }, [id]);
 }
 
 export function useEntryCount() {

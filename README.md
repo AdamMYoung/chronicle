@@ -74,6 +74,20 @@ It uses plain rules, **not** an AI model or any remote service: the parsing runs
 
 Speech to text uses the browser's own `SpeechRecognition`, wrapped by `src/lib/voice/listen.ts` so that one tap means "listen until I say stop": it retries if the microphone doesn't open (but never while the browser may be asking for permission), carries on after a pause, keeps everything already heard and always ends with a clear message. The pop-up only opens once the microphone has, so waiting never locks the page. Safari needs Dictation or Siri to be on, and reports a refusal with an `error` event and no `end`, so both are handled. Where the browser has no speech to text, the microphone button is hidden and typing still works. Some browsers (Chrome, Edge) send the audio to their maker's speech service to transcribe it. Chronicle asks for on-device recognition where it is ready to use, and says so on the page and in the privacy policy. Not covered: the lying and standing heart rate diary.
 
+**Touch.** On a phone it works like an app. Every gesture has a button that does the same, and anything that adds or removes an entry can be undone.
+
+| Where | Gesture | Same thing without it |
+|---|---|---|
+| An entry (Today, History, Calendar) | Swipe left to delete, right to log it again, hold for a menu | The dots on the row |
+| Diaries on Today | Hold, then drag to rearrange | Arrows in Settings |
+| Drinks, naps and medicines on Today | Hold to say it was earlier | The diary's form |
+| Calendar | Swipe to change month, hold a day to log on it | Arrows, and Log beside the day |
+| 0 to 10 scales | Slide along the numbers | Tap a number |
+| The plus | Tap for every diary, hold to go straight to talking | The first button in the sheet |
+| Sheets and the menu | Drag away | Close button, Escape or a tap outside |
+
+The sums are in `src/lib/gestures.ts`. Swipes that start at the very edge of the screen are left to the browser.
+
 **Body map and head map.** Tap where it hurts on a front and back body, or on a face and the back of the head. Left and right are recorded, so one-sided headaches and pain patterns show clearly. Insights and the GP report turn them into heat maps.
 
 **Ways to see your data**

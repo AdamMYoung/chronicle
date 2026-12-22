@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { EntryRow } from "@/components/entry-list";
 import { DOT, TrackerTile, useVisibleTrackers } from "@/components/tracker-ui";
+import { ReorderGrid } from "@/components/reorder-grid";
 import { QuickAddToday } from "@/components/quick-add-today";
 
 function Welcome({ onClose }: { onClose: () => void }) {
@@ -85,7 +86,7 @@ function WeekStrip() {
 
 export default function TodayPage() {
   const [welcomeDone, setWelcomeDone, loaded] = useMeta("welcomeDone", false);
-  const { trackers } = useVisibleTrackers();
+  const { trackers, reorder } = useVisibleTrackers();
   const today = todayKey();
   const entries = useEntries({ from: today, to: today });
   const dateLabel = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -112,18 +113,20 @@ export default function TodayPage() {
           </span>
           <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
         </Link>
-        <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Quick log</h2>
-        <div className="grid grid-cols-3 gap-2 lg:grid-cols-4">
-          {trackers.map((t) => (
-            <TrackerTile key={t.id} tracker={t} compact />
-          ))}
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">Quick log</h2>
+          <Link href="/settings/#diaries" className="-my-2 flex min-h-11 items-center text-sm font-medium text-primary">
+            Choose diaries
+          </Link>
         </div>
+        <ReorderGrid ids={trackers.map((t) => t.id)} onReorder={(ids) => void reorder(ids)} className="grid grid-cols-3 gap-2 lg:grid-cols-4" render={(id) => <TrackerTile tracker={getTracker(id)!} compact />} />
+        <p className="mt-2 text-xs text-muted-foreground">Press and hold a diary, then drag it to move it.</p>
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section>
           <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Logged today</h2>
-          <Card className="p-2">
+          <Card className="p-2 [--row-bg:var(--card)]">
             {entries === undefined ? null : entries.length === 0 ? (
               <p className="p-4 text-sm text-muted-foreground">Nothing yet today. Even a quick &ldquo;how bad, 0–10&rdquo; helps build the picture.</p>
             ) : (

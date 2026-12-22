@@ -129,8 +129,22 @@
   }
 }
 @layer base {
+  html { -webkit-tap-highlight-color: transparent; }
   button, [role="button"] { cursor: pointer; }
+  button, a { touch-action: manipulation; }
   input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
+}
+
+/* Things to swipe or hold: no text selection, and no link preview on a long press. */
+@utility touch-row {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* On the home screen there is no browser to pull down, so don't bounce as if there were. */
+@media (display-mode: standalone) {
+  html { overscroll-behavior-y: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

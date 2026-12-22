@@ -2,27 +2,11 @@
 
 import { useState } from "react";
 import { Check, History, Plus } from "lucide-react";
-import { toast } from "sonner";
-import { deleteEntry, saveEntry, type FieldValue } from "@/lib/db";
+import type { FieldValue } from "@/lib/db";
+import { logRepeat } from "@/lib/entry-actions";
 import type { Tracker } from "@/lib/trackers";
-import { scheduleAutoSync } from "@/lib/sync/google-drive";
-import { useRepeatOptions, type RepeatOption } from "@/hooks/use-repeat";
+import { useRepeatOptions } from "@/hooks/use-repeat";
 import { cn } from "@/lib/utils";
-
-/** Save a repeat straight away, with an Undo in the toast. */
-export async function logRepeat(tracker: Tracker, option: RepeatOption) {
-  const entry = await saveEntry({ type: tracker.id, at: new Date().toISOString(), values: { ...option.values } });
-  scheduleAutoSync();
-  toast.success(`Logged ${option.label}`, {
-    action: {
-      label: "Undo",
-      onClick: async () => {
-        await deleteEntry(entry.id);
-        scheduleAutoSync();
-      },
-    },
-  });
-}
 
 /**
  * Buttons for the things this person logs most often. One-tap diaries

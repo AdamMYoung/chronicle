@@ -10,7 +10,7 @@ import { resolveRemote } from "@/lib/migrations";
 import { decryptText, encryptText, isEncrypted } from "./crypto";
 
 /** Settings that travel with the data. Secrets and device state never do. */
-const SYNCED_META = ["hiddenTrackers", "welcomeDone"] as const;
+const SYNCED_META = ["hiddenTrackers", "trackerOrder", "welcomeDone"] as const;
 
 export interface Snapshot {
   format: "chronicle";

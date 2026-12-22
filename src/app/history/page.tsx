@@ -46,7 +46,12 @@ export default function HistoryPage() {
 
   return (
     <>
-      <PageHeader title="History" description="Everything you've logged, newest first. Tap an entry to edit it." />
+      <PageHeader title="History" description={
+          <>
+            <span className="pointer-coarse:hidden">Everything you&apos;ve logged, newest first. Click an entry to edit it, or the dots for more.</span>
+            <span className="hidden pointer-coarse:inline">Tap to edit. Swipe left to delete, or right to log it again.</span>
+          </>
+        } />
       <div className="mb-6 grid gap-3">
         <div className="relative max-w-md">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -66,10 +71,28 @@ export default function HistoryPage() {
 
       {entries === undefined ? null : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
-          <p>No entries yet.</p>
-          <Button className="mt-4" render={<Link href="/log/" />} nativeButton={false}>
-            Log your first entry
-          </Button>
+          {query.trim() || types.length ? (
+            <>
+              <p>Nothing matches{query.trim() ? ` "${query.trim()}"` : ""}.</p>
+              <Button
+                variant="outline"
+                className="mt-4 h-11"
+                onClick={() => {
+                  setQuery("");
+                  setTypes([]);
+                }}
+              >
+                Show everything
+              </Button>
+            </>
+          ) : (
+            <>
+              <p>No entries yet.</p>
+              <Button className="mt-4 h-11" render={<Link href="/log/" />} nativeButton={false}>
+                Log your first entry
+              </Button>
+            </>
+          )}
         </div>
       ) : (
         <>

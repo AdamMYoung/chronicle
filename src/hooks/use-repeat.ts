@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, isLive, type FieldValue } from "@/lib/db";
-import { formatValue } from "@/lib/format";
+import { repeatFrom } from "@/lib/repeat";
 import type { Tracker } from "@/lib/trackers";
 
 export interface RepeatOption {
@@ -12,8 +12,6 @@ export interface RepeatOption {
   count: number;
   lastAt: string;
 }
-
-const empty = (v: FieldValue) => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
 
 /**
  * The things someone logs most often in a diary, built from their recent
@@ -27,23 +25,15 @@ export function useRepeatOptions(tracker: Tracker, limit = 8): RepeatOption[] {
       const rows = (await db.entries.where("type").equals(tracker.id).filter(isLive).toArray()).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200);
       const byKey = new Map<string, RepeatOption>();
       for (const e of rows) {
-        if (repeat.onlyWhen && !repeat.onlyWhen.in.includes(String(e.values[repeat.onlyWhen.field]))) continue;
-        const labelParts: string[] = [];
-        for (const id of repeat.label) {
-          const field = tracker.fields.find((f) => f.id === id);
-          const text = field ? formatValue(field, e.values[id]) : null;
-          if (text) labelParts.push(text);
-        }
-        if (!labelParts.length) continue;
-        const label = labelParts.join(" · ");
+        const same = repeatFrom(tracker, e);
+        if (!same) continue;
+        const { label, values } = same;
         const key = label.toLowerCase();
         const existing = byKey.get(key);
         if (existing) {
           existing.count++;
           continue;
         }
-        const values: Record<string, FieldValue> = {};
-        for (const id of repeat.fields) if (!empty(e.values[id])) values[id] = e.values[id];
         byKey.set(key, { key, label, values, count: 1, lastAt: e.at });
       }
       let options = [...byKey.values()];

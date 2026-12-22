@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Cloud, CloudOff, Download, KeyRound, Loader2, RefreshCw, ShieldCheck, Smartphone, Trash2, Upload } from "lucide-react";
+import { ChevronDown, ChevronUp, Cloud, CloudOff, Download, KeyRound, Loader2, RefreshCw, ShieldCheck, Smartphone, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useEntryCount, useMeta, usePendingChanges, usePersistentState } from "@/hooks/use-data";
 import { useDriveAccess } from "@/hooks/use-drive";
 import { changesLabel } from "@/components/drive-sync";
-import { TRACKERS } from "@/lib/trackers";
+import { moveTo } from "@/lib/gestures";
 import { wipeAllData } from "@/lib/db";
 import { createBackupFile, restoreBackupFile, shareOrDownload } from "@/lib/sync/backup-file";
 import { PassphraseRequiredError } from "@/lib/sync/snapshot";
@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { PageHeader, TrackerIcon } from "@/components/tracker-ui";
+import { PageHeader, TrackerIcon, useVisibleTrackers } from "@/components/tracker-ui";
 import { ConfirmButton } from "@/components/confirm-button";
 
 function when(ts: number | null) {
@@ -41,17 +41,23 @@ function useBusy() {
 
 function Diaries() {
   const [hidden, setHidden] = useMeta<string[]>("hiddenTrackers", []);
+  const { all, reorder } = useVisibleTrackers();
+  const move = (id: string, by: number) => {
+    const ids = all.map((t) => t.id as string);
+    void reorder(moveTo(ids, id, ids.indexOf(id) + by));
+  };
   return (
     <Card id="diaries" className="scroll-mt-20">
       <CardHeader>
         <CardTitle>Your diaries</CardTitle>
-        <CardDescription>Show only the diaries you need. Hidden diaries keep their data and can be switched back on any time.</CardDescription>
+        <CardDescription>Show only the diaries you need. Hidden diaries keep their data and can be switched back on any time. Use the arrows to change the order.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-1">
-        {TRACKERS.map((t) => {
+        {all.map((t, i) => {
           const on = !hidden.includes(t.id);
           return (
-            <label key={t.id} className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 hover:bg-accent">
+            <div key={t.id} className="flex items-center gap-1">
+            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-2 hover:bg-accent">
               <TrackerIcon tracker={t} className="size-9" />
               <span className="flex-1">
                 <span className="block font-medium">{t.name}</span>
@@ -59,6 +65,15 @@ function Diaries() {
               </span>
               <Switch checked={on} onCheckedChange={(v) => setHidden(v ? hidden.filter((x) => x !== t.id) : [...hidden, t.id])} aria-label={`Show ${t.name}`} />
             </label>
+            <div className="grid shrink-0">
+              <Button variant="ghost" size="icon-sm" className="h-8 w-10" disabled={i === 0} aria-label={`Move ${t.name} up`} onClick={() => move(t.id, -1)}>
+                <ChevronUp />
+              </Button>
+              <Button variant="ghost" size="icon-sm" className="h-8 w-10" disabled={i === all.length - 1} aria-label={`Move ${t.name} down`} onClick={() => move(t.id, 1)}>
+                <ChevronDown />
+              </Button>
+            </div>
+            </div>
           );
         })}
       </CardContent>

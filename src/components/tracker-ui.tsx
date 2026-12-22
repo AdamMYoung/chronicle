@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { TRACKERS, type Tracker } from "@/lib/trackers";
+import { inOrder, mergeOrder } from "@/lib/gestures";
 import { useMeta } from "@/hooks/use-data";
 
 /** Static class maps so Tailwind can see every colour class at build time. */
@@ -32,15 +33,25 @@ export function TrackerIcon({ tracker, className }: { tracker: Tracker; classNam
 
 export function useVisibleTrackers() {
   const [hidden, , loaded] = useMeta<string[]>("hiddenTrackers", []);
-  return { trackers: TRACKERS.filter((t) => !hidden.includes(t.id)), loaded };
+  const [order, setOrder] = useMeta<string[]>("trackerOrder", []);
+  const all = inOrder(TRACKERS, order);
+  return {
+    /** Every diary in this person's order, hidden ones included. */
+    all,
+    trackers: all.filter((t) => !hidden.includes(t.id)),
+    /** Save a new order for some or all of them. */
+    reorder: (ids: string[]) => setOrder(mergeOrder(all.map((t) => t.id), ids)),
+    loaded,
+  };
 }
 
 export function TrackerTile({ tracker, compact }: { tracker: Tracker; compact?: boolean }) {
   return (
     <Link
       href={`/log/${tracker.id}/`}
+      draggable={false}
       className={cn(
-        "group flex items-center gap-3 rounded-2xl border bg-card p-3 transition-all outline-none hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group flex items-center gap-3 rounded-2xl border bg-card p-3 transition-all outline-none active:scale-[0.97] active:bg-accent [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
         compact ? "min-h-20 flex-col justify-center gap-1.5 p-2 text-center sm:min-h-16 sm:flex-row sm:justify-start sm:gap-3 sm:p-3 sm:text-left" : "min-h-20 p-4",
       )}
     >

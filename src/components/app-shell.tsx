@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Menu, NotebookPen, Plus } from "lucide-react";
+import { ChevronLeft, Menu, NotebookPen, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { useLongPress } from "@/hooks/use-long-press";
+import { LogSheet } from "./log-sheet";
 import { NAV_LEARN, NAV_MAIN, NAV_SETTINGS, isActive, type NavItem } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 import { SyncStatus } from "./sync-status";
@@ -70,7 +72,14 @@ const MOBILE_TABS: NavItem[] = [NAV_MAIN[0], NAV_MAIN[2], NAV_MAIN[1], NAV_MAIN[
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  // Hold the plus to go straight to talking.
+  const hold = useLongPress(() => router.push("/voice/"));
+  // Pages below a tab get a way back: a home-screen app has no browser buttons.
+  const inner = pathname.split("/").filter(Boolean).length > 1 || pathname.startsWith("/voice");
+  const back = () => (window.history.length > 1 ? router.back() : router.push("/"));
 
   return (
     <div className="flex min-h-dvh">
@@ -82,23 +91,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile header */}
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/85 px-4 backdrop-blur lg:hidden">
-          <Brand />
-          <div className="flex items-center gap-1">
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background px-4 lg:hidden">
+          {inner ? (
+            <Button variant="ghost" className="-ml-3 h-11 gap-1 pr-4 pl-2 text-base font-medium" onClick={back}>
+              <ChevronLeft className="size-5" /> Back
+            </Button>
+          ) : (
+            <Brand />
+          )}
+          <div className="-mr-2 flex items-center gap-1">
             <ThemeToggle />
             <Button variant="ghost" size="icon-lg" aria-label="Open menu" onClick={() => setOpen(true)}>
               <Menu className="size-5" />
             </Button>
           </div>
         </header>
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetContent side="right" className="w-72 p-4">
-            <SheetHeader className="p-0">
-              <SheetTitle>Menu</SheetTitle>
-            </SheetHeader>
-            <SidebarContent onNavigate={() => setOpen(false)} />
-          </SheetContent>
-        </Sheet>
+        <BottomSheet side="right" open={open} onOpenChange={setOpen} title="Menu">
+          <SidebarContent onNavigate={() => setOpen(false)} />
+        </BottomSheet>
+        <LogSheet open={logOpen} onOpenChange={setLogOpen} />
 
         <div className="no-print hidden justify-end px-8 pt-4 lg:flex">
           <ThemeToggle />
@@ -106,7 +117,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 sm:px-6 lg:px-8">
           <DriveSyncBanner />
-          {children}
+          <div key={pathname} className="animate-in duration-200 fade-in-0">
+            {children}
+          </div>
         </main>
 
         <footer className="no-print mx-auto w-full max-w-5xl px-4 pt-10 pb-28 text-xs text-muted-foreground sm:px-6 lg:px-8 lg:pb-8">
@@ -127,7 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Mobile bottom tabs */}
         <nav
           aria-label="Quick"
-          className="no-print fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+          className="no-print fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
           <ul className="grid grid-cols-5">
             {MOBILE_TABS.map((item) => {
@@ -137,9 +150,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href} className="flex justify-center">
                   <Link
                     href={item.href}
+                    draggable={false}
+                    {...(isLog
+                      ? {
+                          ...hold,
+                          onClick: (e: React.MouseEvent) => {
+                            // The full page is still there for opening in a new tab.
+                            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                            e.preventDefault();
+                            setLogOpen(true);
+                          },
+                        }
+                      : {
+                          // Tapping the tab you are on goes back to the top.
+                          onClick: (e: React.MouseEvent) => {
+                            if (pathname !== item.href) return;
+                            e.preventDefault();
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          },
+                        })}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground",
+                      "touch-row flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground transition-transform active:scale-90",
                       active && "text-primary",
                     )}
                   >

@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AlertTriangle, ChevronDown, ExternalLink, Info, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { db, deleteEntry, isLive, restoreEntry, saveEntry, type Entry, type FieldValue } from "@/lib/db";
+import { db, isLive, saveEntry, type Entry, type FieldValue } from "@/lib/db";
 import type { Field, Tracker } from "@/lib/trackers";
 import { toLocalInput } from "@/lib/format";
+import { removeEntry } from "@/lib/entry-actions";
 import { scheduleAutoSync } from "@/lib/sync/google-drive";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -178,12 +179,12 @@ function StandingSummary({ values }: { values: Values }) {
 
 const hasValue = (v: FieldValue) => !isEmpty(v);
 
-function FieldBlock({ field, values, set, recent, note }: { note?: React.ReactNode; field: Field; values: Values; set: (id: string, v: FieldValue) => void; recent: string[] }) {
+function FieldBlock({ field, values, set, recent, note, tried }: { note?: React.ReactNode; tried?: boolean; field: Field; values: Values; set: (id: string, v: FieldValue) => void; recent: string[] }) {
   return (
-    <fieldset className="grid gap-2">
+    <fieldset className="grid min-w-0 gap-2" data-missing={field.required && isEmpty(values[field.id]) ? "" : undefined}>
       <legend className="mb-2 text-base font-medium">
         {field.label}
-        {field.required && <span className="text-destructive"> *</span>}
+        {field.required && <span className="text-destructive"> *{tried && isEmpty(values[field.id]) && <span className="text-sm font-normal"> Needed</span>}</span>}
       </legend>
       {field.help && <p className="-mt-1 mb-1 text-sm text-muted-foreground">{field.help}</p>}
       <FieldInput field={field} value={values[field.id]} onChange={(v) => set(field.id, v)} recent={recent} />
@@ -228,6 +229,9 @@ export function TrackerForm({
   const [allDay, setAllDay] = useState(() => tracker.allDay === "always" || (tracker.allDay === "optional" && (entry ? !!entry.allDay : !!(initialAllDay ?? start?.allDay))));
   const [note, setNote] = useState(entry?.note ?? "");
   const [saving, setSaving] = useState(false);
+  /** Save was tapped with something missing, so point at what. */
+  const [tried, setTried] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   // Progressive disclosure: the time, optional details and the note stay
   // tucked away until wanted, unless an entry being edited already uses them.
   const [whenOpen, setWhenOpen] = useState(!!entry || !!start?.at);
@@ -245,7 +249,9 @@ export function TrackerForm({
 
   async function save(another = false) {
     if (missing.length) {
-      toast.error(`Please fill in: ${missing.join(", ")}`);
+      setTried(true);
+      toast.error(`Please fill in: ${missing.join(", ")}`, { position: "top-center" });
+      form.current?.querySelector("[data-missing]")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     setSaving(true);
@@ -267,6 +273,7 @@ export function TrackerForm({
         setMoreOpen(false);
         setWhenOpen(false);
         setAt(toLocalInput(new Date().toISOString()));
+        setTried(false);
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         router.push(entry ? "/history/" : "/");
@@ -278,6 +285,7 @@ export function TrackerForm({
 
   return (
     <form
+      ref={form}
       className="grid grid-cols-1 gap-6"
       onSubmit={(e) => {
         e.preventDefault();
@@ -344,7 +352,7 @@ export function TrackerForm({
       </div>
 
       {tracker.fields.map((field) =>
-        !field.more && visible(field, values) ? <FieldBlock key={field.id} field={field} values={values} set={set} recent={recent} note={values[field.id] === start?.values[field.id] ? start?.notes?.[field.id] : undefined} /> : null,
+        !field.more && visible(field, values) ? <FieldBlock key={field.id} field={field} values={values} set={set} recent={recent} tried={tried} note={values[field.id] === start?.values[field.id] ? start?.notes?.[field.id] : undefined} /> : null,
       )}
 
       {moreFields.length > 0 && (
@@ -378,12 +386,12 @@ export function TrackerForm({
       <SafetyNotes tracker={tracker} values={values} />
       {tracker.id === "standing" && <StandingSummary values={values} />}
 
-      <div className={`sticky z-10 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 backdrop-blur ${inDialog ? "bottom-0 bg-popover/95 pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "bottom-20 bg-background/95 lg:bottom-0"}`}>
-        <Button type="submit" size="lg" className="h-11 flex-1 px-6 text-base sm:flex-none" disabled={saving}>
+      <div className={`sticky z-10 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 ${inDialog ? "bottom-0 bg-popover pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] bg-background pb-7 lg:bottom-0 lg:pb-3"}`}>
+        <Button type="submit" size="lg" className="h-12 flex-1 px-6 text-base active:scale-[0.98] sm:flex-none" disabled={saving}>
           {entry ? "Save changes" : (saveLabel ?? "Save")}
         </Button>
         {!entry && !onSaved && (
-          <Button type="button" size="lg" variant="outline" className="h-11 px-4 text-base" disabled={saving} onClick={() => save(true)}>
+          <Button type="button" size="lg" variant="outline" className="h-12 px-4 text-base active:scale-[0.98]" disabled={saving} onClick={() => save(true)}>
             Save & add another
           </Button>
         )}
@@ -394,22 +402,7 @@ export function TrackerForm({
             variant="destructive"
             className="ml-auto h-11"
             onClick={async () => {
-              // No "are you sure?" pop-up: Safari can block those. Delete
-              // straight away and offer Undo instead.
-              const before = { ...entry };
-              await deleteEntry(entry.id);
-              scheduleAutoSync();
-              toast.success("Entry deleted", {
-                duration: 8000,
-                action: {
-                  label: "Undo",
-                  onClick: async () => {
-                    await restoreEntry(before);
-                    scheduleAutoSync();
-                    toast.success("Entry restored");
-                  },
-                },
-              });
+              await removeEntry(entry);
               router.push("/history/");
             }}
           >

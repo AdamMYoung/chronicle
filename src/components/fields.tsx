@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { axisOf, buzz, stepAt } from "@/lib/gestures";
 import { Check, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -25,7 +26,7 @@ export function Chip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition outline-none active:scale-95 focus-visible:ring-3 focus-visible:ring-ring/50",
         selected
           ? "border-primary bg-primary text-primary-foreground"
           : "border-input bg-card text-foreground hover:bg-accent",
@@ -132,13 +133,62 @@ export function ScalePicker({
   highLabel?: string;
 }) {
   const steps = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+  // Tap a number, or slide along to it. A slide only counts on letting go, because some forms move on at the first answer.
+  const [sliding, setSliding] = useState<number | null>(null);
+  const touch = useRef<{ x: number; y: number; axis: "x" | "y" | null } | null>(null);
+  const slid = useRef(false);
+  const shown = sliding ?? value;
+  const hue = (n: number) => `oklch(0.62 0.14 ${190 - ((n - min) / (max - min)) * 170})`;
   return (
     <div className="grid gap-1.5">
-      <div className="grid grid-cols-11 gap-1" role="radiogroup">
+      <div
+        className="touch-row relative grid touch-pan-y grid-cols-11 gap-1"
+        role="radiogroup"
+        onPointerDown={(e) => {
+          slid.current = false;
+          touch.current = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, axis: null } : null;
+        }}
+        onPointerMove={(e) => {
+          const t = touch.current;
+          if (!t || t.axis === "y") return;
+          if (!t.axis) {
+            t.axis = axisOf(e.clientX - t.x, e.clientY - t.y);
+            if (t.axis !== "x") return;
+            slid.current = true;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }
+          const box = e.currentTarget.getBoundingClientRect();
+          const n = stepAt(e.clientX, box.left, box.width, min, max);
+          if (n !== sliding) {
+            buzz(6);
+            setSliding(n);
+          }
+        }}
+        onPointerUp={() => {
+          touch.current = null;
+          if (sliding === null) return;
+          if (sliding !== value) onChange(sliding);
+          setSliding(null);
+        }}
+        onPointerCancel={() => {
+          touch.current = null;
+          setSliding(null);
+        }}
+        onClickCapture={(e) => {
+          if (!slid.current) return;
+          slid.current = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      >
+        {/* Above the finger, where it can be seen. */}
+        {sliding !== null && (
+          <span aria-hidden className="pointer-events-none absolute bottom-full z-10 mb-2 grid size-14 -translate-x-1/2 place-items-center rounded-full text-2xl font-bold text-white shadow-lg" style={{ left: `clamp(1.75rem, ${((sliding - min + 0.5) / steps.length) * 100}%, calc(100% - 1.75rem))`, background: hue(sliding) }}>
+            {sliding}
+          </span>
+        )}
         {steps.map((n) => {
-          const selected = value === n;
-          // hue shifts from calm teal to warm red as the number rises
-          const t = (n - min) / (max - min);
+          const selected = shown === n;
           return (
             <button
               key={n}
@@ -151,7 +201,7 @@ export function ScalePicker({
                 "h-11 rounded-lg border text-sm font-semibold tabular-nums transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 selected ? "scale-105 border-transparent text-white shadow-md" : "bg-card hover:bg-accent",
               )}
-              style={selected ? { background: `oklch(0.62 0.14 ${190 - t * 170})` } : undefined}
+              style={selected ? { background: hue(n) } : undefined}
             >
               {n}
             </button>

@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { getTracker, type TrackerId } from "@/lib/trackers";
+import { repeatFrom } from "@/lib/repeat";
 import { useEntry } from "@/hooks/use-data";
+import { Button } from "@/components/ui/button";
 import { TrackerForm } from "@/components/tracker-form";
 import { TrackerIcon } from "@/components/tracker-ui";
 
@@ -11,10 +14,27 @@ export function LogClient({ type }: { type: TrackerId }) {
   const tracker = getTracker(type)!;
   const params = useSearchParams();
   const id = params.get("id");
+  const like = params.get("like");
+  const day = params.get("day");
   const entry = useEntry(id);
+  const model = useEntry(like);
   const editing = !!id;
 
-  if (editing && entry === undefined) return null; // loading from IndexedDB
+  if ((editing && entry === undefined) || (like && model === undefined)) return null; // loading from IndexedDB
+  if (editing && !entry)
+    return (
+      <div className="mx-auto max-w-2xl rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
+        <p>That entry isn&apos;t here any more.</p>
+        <Button variant="outline" className="mt-4 h-11" render={<Link href="/history/" />} nativeButton={false}>
+          Go to History
+        </Button>
+      </div>
+    );
+
+  // Another one like an old entry, or one for a day picked on the calendar.
+  const values = model ? repeatFrom(tracker, model)?.values : undefined;
+  const at = day && /^\d{4}-\d\d-\d\d$/.test(day) ? new Date(`${day}T12:00`).toISOString() : undefined;
+  const start = values || at ? { values: values ?? {}, at } : undefined;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -34,7 +54,7 @@ export function LogClient({ type }: { type: TrackerId }) {
         <p className="mt-2 text-sm text-muted-foreground">{tracker.why}</p>
       </details>
 
-      <TrackerForm key={entry?.id ?? "new"} tracker={tracker} entry={entry ?? undefined} initialAllDay={params.get("allDay") === "1"} />
+      <TrackerForm key={entry?.id ?? "new"} tracker={tracker} entry={entry ?? undefined} start={start} initialAllDay={params.get("allDay") === "1"} />
     </div>
   );
 }

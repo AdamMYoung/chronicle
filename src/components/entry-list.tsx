@@ -1,30 +1,83 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Ellipsis, Pencil, RotateCw, Trash2 } from "lucide-react";
+import { againFor, removeEntry } from "@/lib/entry-actions";
+import { cn } from "@/lib/utils";
+import { BottomSheet, sheetRow } from "@/components/ui/bottom-sheet";
+import { SwipeRow } from "./swipe-row";
 import type { Entry } from "@/lib/db";
 import { getTracker } from "@/lib/trackers";
 import { dayLabel, summarise, timeLabel, todayKey, shiftDay } from "@/lib/format";
 import { TrackerIcon } from "./tracker-ui";
 
+/** Everything that can be done to an entry, for a hold or the "more" button. */
+function EntryMenu({ entry, open, onOpenChange }: { entry: Entry; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const router = useRouter();
+  const tracker = getTracker(entry.type)!;
+  const again = againFor(entry);
+  const then = (fn: () => void) => () => {
+    onOpenChange(false);
+    fn();
+  };
+  return (
+    <BottomSheet open={open} onOpenChange={onOpenChange} title={tracker.name} description={`${dayLabel(entry.day)}, ${timeLabel(entry.at, entry.allDay).toLowerCase()}`}>
+      <p className="rounded-2xl bg-muted p-3 text-sm">
+        {summarise(entry) || "No details"}
+        {entry.note && <span className="mt-1 block text-muted-foreground">{entry.note}</span>}
+      </p>
+      <div className="-mx-2 grid gap-0.5">
+        <button type="button" className={sheetRow} onClick={then(() => router.push(`/log/${entry.type}/?id=${entry.id}`))}>
+          <Pencil className="text-primary" /> Edit
+        </button>
+        {again && (
+          <button type="button" className={sheetRow} onClick={then(() => again.run(router.push))}>
+            <RotateCw className="text-primary" /> {again.label}
+          </button>
+        )}
+        {/* Once the sheet has gone: deleting takes this row, and the sheet with it. */}
+        <button type="button" className={cn(sheetRow, "text-destructive")} onClick={then(() => setTimeout(() => void removeEntry(entry), 250))}>
+          <Trash2 /> Delete
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** Tap to edit, swipe left to delete, swipe right to log again, hold (or the dots) for all of them. */
 export function EntryRow({ entry }: { entry: Entry }) {
+  const router = useRouter();
+  const [menu, setMenu] = useState(false);
   const tracker = getTracker(entry.type);
   if (!tracker) return null;
+  const again = againFor(entry);
   return (
-    <Link
-      href={`/log/${entry.type}/?id=${entry.id}`}
-      className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-accent"
-    >
-      <TrackerIcon tracker={tracker} className="size-9" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <span className="font-medium">{tracker.short}</span>
-          <span className="text-xs text-muted-foreground tabular-nums">{timeLabel(entry.at, entry.allDay)}</span>
+    <>
+      <SwipeRow
+        left={{ label: "Delete", icon: Trash2, danger: true, leaves: true, run: () => void removeEntry(entry) }}
+        right={again ? { label: again.now ? "Log again" : "Another", icon: RotateCw, run: () => again.run(router.push) } : undefined}
+        onHold={() => setMenu(true)}
+      >
+        <div className="flex items-center rounded-xl transition-colors hover:bg-accent has-[a:active]:bg-accent">
+          <Link href={`/log/${entry.type}/?id=${entry.id}`} draggable={false} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2.5 pl-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+            <TrackerIcon tracker={tracker} className="size-9" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline gap-2">
+                <span className="font-medium">{tracker.short}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{timeLabel(entry.at, entry.allDay)}</span>
+              </div>
+              <p className="truncate text-sm text-muted-foreground">{summarise(entry) || entry.note || "—"}</p>
+            </div>
+          </Link>
+          <button type="button" aria-label={`More for ${tracker.short}, ${timeLabel(entry.at, entry.allDay)}`} onClick={() => setMenu(true)} className="grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+            <Ellipsis className="size-5" />
+          </button>
         </div>
-        <p className="truncate text-sm text-muted-foreground">{summarise(entry) || entry.note || "—"}</p>
-      </div>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-    </Link>
+      </SwipeRow>
+      <EntryMenu entry={entry} open={menu} onOpenChange={setMenu} />
+    </>
   );
 }
 

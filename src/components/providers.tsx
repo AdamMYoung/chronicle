@@ -22,7 +22,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <TooltipProvider>
         {children}
-        <Toaster position="top-center" richColors />
+        {/* Near the thumb, so Undo is easy to reach, and clear of the tabs. */}
+        <Toaster position="bottom-center" mobileOffset={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }} richColors />
         <ServiceWorker />
         <DriveAutoSync />
       </TooltipProvider>

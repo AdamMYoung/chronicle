@@ -6,7 +6,7 @@ import { db, isLive } from "@/lib/db";
 import { useSpeech } from "@/hooks/use-speech";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { PageHeader } from "@/components/tracker-ui";
 import { VoiceFlow, newFlow, remaining, type Engine, type Flow } from "@/components/voice-flow";
 
@@ -205,27 +205,34 @@ export default function VoicePage() {
         </p>
       </div>
 
-      <Dialog open={talking} onOpenChange={(o) => !o && closeTalking()} disablePointerDismissal>
-        <DialogContent className="top-auto bottom-0 left-0 max-w-none translate-x-0 translate-y-0 gap-4 rounded-t-3xl rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-base sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl [&>[data-slot=dialog-close]]:size-11">
-          <div className="flex items-center gap-3 pr-10">
+      <BottomSheet
+        open={talking}
+        onOpenChange={(o) => !o && closeTalking()}
+        keepOnOutsideTap
+        title={
+          <span className="flex items-center gap-3">
             <span className={`grid size-12 shrink-0 place-items-center rounded-full ${speech.listening ? "bg-destructive/15 text-destructive motion-safe:animate-pulse" : "bg-muted text-muted-foreground"}`}>
               {speech.state === "starting" || speech.state === "stopping" ? <Loader2 className="size-6 animate-spin" /> : <Mic className="size-6" />}
             </span>
-            <DialogTitle className="text-xl font-semibold" aria-live="polite">
+            <span className="text-xl" aria-live="polite">
               {!talking ? "Finishing…" : speech.state === "listening" ? "Listening" : speech.state === "starting" ? "Starting the microphone…" : speech.state === "stopping" ? "Finishing…" : speech.error ? "The microphone stopped" : "Paused"}
-            </DialogTitle>
-          </div>
-          <DialogDescription className="text-base">
+            </span>
+          </span>
+        }
+        description={
+          <span className="mt-2 block text-base empty:hidden">
             {speech.slow
               ? "This is taking a while. If your browser is asking, choose Allow. If not, tap Try again."
               : speech.asking
-              ? "If your browser asks, choose Allow."
-              : speech.state === "listening"
-                ? "Say everything that happened, in any order. Pauses are fine."
-                : talking && speech.state === "idle" && !speech.error
-                  ? "Tap Keep talking to add more, or I'm done to carry on."
-                  : ""}
-          </DialogDescription>
+                ? "If your browser asks, choose Allow."
+                : speech.state === "listening"
+                  ? "Say everything that happened, in any order. Pauses are fine."
+                  : talking && speech.state === "idle" && !speech.error
+                    ? "Tap Keep talking to add more, or I'm done to carry on."
+                    : ""}
+          </span>
+        }
+      >
           {speech.error && (
             <p role="alert" className="text-sm text-destructive">
               {speech.error}
@@ -251,8 +258,7 @@ export default function VoicePage() {
               {speech.busy && <Square />} I&apos;m done
             </Button>
           </div>
-        </DialogContent>
-      </Dialog>
+      </BottomSheet>
 
       {flow && engine && (
         <VoiceFlow
