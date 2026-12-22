@@ -10,7 +10,7 @@ import { changesLabel } from "@/components/drive-sync";
 import { moveTo } from "@/lib/gestures";
 import { wipeAllData } from "@/lib/db";
 import { createBackupFile, restoreBackupFile, shareOrDownload } from "@/lib/sync/backup-file";
-import { PassphraseRequiredError } from "@/lib/sync/snapshot";
+import { PassphraseRequiredError, skippedNote, type MergeResult } from "@/lib/sync/snapshot";
 import { GOOGLE_PERMISSIONS_URL, connectDrive, deleteCloudCopy, disconnectDrive, driveConfigured, preloadGis, syncNow } from "@/lib/sync/google-drive";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -120,8 +120,8 @@ function GoogleDrive() {
       live = false;
     };
   }, []);
-  const report = (r: { added: number; updated: number }) =>
-    toast.success(r.added + r.updated ? `Synced – ${r.added} added, ${r.updated} updated from Drive` : "Synced with Google Drive");
+  const report = (r: MergeResult) =>
+    toast.success((r.added + r.updated ? `Synced – ${r.added} added, ${r.updated} updated from Drive.` : "Synced with Google Drive.") + skippedNote(r));
 
   return (
     <div className="grid gap-3 rounded-xl border p-4">
@@ -216,7 +216,7 @@ function FileBackup() {
         const r = await restoreBackupFile(file, passphrase ?? (pass || undefined));
         setPending(null);
         setRestorePass("");
-        toast.success(`Restored – ${r.added} added, ${r.updated} updated`);
+        toast.success(`Restored – ${r.added} added, ${r.updated} updated.${skippedNote(r)}`);
       } catch (e) {
         if (e instanceof PassphraseRequiredError) {
           setPending(file);

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Square } from "lucide-react";
 import { db, isLive } from "@/lib/db";
+import { readableAll } from "@/lib/entry-shape";
 import { useSpeech } from "@/hooks/use-speech";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,7 +20,7 @@ const EXAMPLES = [
 
 /** The dose last logged for each medicine, by lower-case name. */
 async function lastDoses() {
-  const rows = await db.entries.where("type").equals("medication").filter(isLive).toArray();
+  const rows = readableAll(await db.entries.where("type").equals("medication").filter(isLive).toArray());
   const out: Record<string, string> = {};
   for (const r of rows.sort((a, b) => a.at.localeCompare(b.at))) if (r.values.name && r.values.dose) out[String(r.values.name).trim().toLowerCase()] = String(r.values.dose);
   return out;

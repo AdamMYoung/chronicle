@@ -8,10 +8,12 @@ vi.mock("./snapshot", () => ({
     return JSON.parse(text);
   },
   mergeSnapshot: async (s: { entries: string[] }) => {
-    local.push(...s.entries);
-    return { added: s.entries.length, updated: 0, unchanged: 0 };
+    const skipped = s.entries.filter((e) => typeof e !== "string");
+    const read = s.entries.filter((e) => typeof e === "string");
+    local.push(...read);
+    return { added: read.length, updated: 0, unchanged: 0, skipped };
   },
-  buildSnapshot: async () => ({ entries: [...local] }),
+  buildSnapshot: async () => ({ entries: local.map((e) => e) }),
   serialise: async (s: object) => JSON.stringify(s),
 }));
 vi.mock("@/lib/db", () => ({
@@ -97,6 +99,15 @@ describe("more than one copy in Drive", () => {
     expect((await drive.syncNow()).added).toBe(3);
     expect(log).toEqual(["PATCH a", "DELETE b", "DELETE c"]);
     expect([...files]).toEqual([["a", copy("1", "2", "3")]]);
+  });
+
+  it("keeps entries it couldn't read in the merged copy", async () => {
+    const files = new Map([["a", copy("1")], ["b", JSON.stringify({ entries: [{ id: "new" }] })]]);
+    fakeDrive(files);
+    const drive = await load();
+    await drive.authorise();
+    await drive.syncNow();
+    expect(JSON.parse(files.get("a")!).entries).toContainEqual({ id: "new" });
   });
 
   it("keeps a spare it can't read", async () => {

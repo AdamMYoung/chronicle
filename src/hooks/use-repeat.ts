@@ -2,6 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, isLive, type FieldValue } from "@/lib/db";
+import { readableAll } from "@/lib/entry-shape";
 import { repeatFrom } from "@/lib/repeat";
 import type { Tracker } from "@/lib/trackers";
 
@@ -22,7 +23,7 @@ export function useRepeatOptions(tracker: Tracker, limit = 8): RepeatOption[] {
   return (
     useLiveQuery(async () => {
       if (!repeat) return [];
-      const rows = (await db.entries.where("type").equals(tracker.id).filter(isLive).toArray()).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200);
+      const rows = readableAll(await db.entries.where("type").equals(tracker.id).filter(isLive).toArray()).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200);
       const byKey = new Map<string, RepeatOption>();
       for (const e of rows) {
         const same = repeatFrom(tracker, e);
