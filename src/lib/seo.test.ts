@@ -1,10 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import sitemap from "@/app/sitemap";
 import robots from "@/app/robots";
 import { CONDITIONS } from "./conditions";
 import { GUIDES } from "./guides";
 import { pageMetadata, shorten } from "./seo";
-import { SITE_URL } from "./site";
+import { SITE_URL, THEME_COLOR } from "./site";
 
 describe("SEO", () => {
   it("lists every condition and guide once, with trailing slashes, and no private screens", () => {
@@ -25,6 +26,10 @@ describe("SEO", () => {
     expect(m.alternates?.canonical).toBe("/conditions/ibs/");
     expect(m.openGraph).toMatchObject({ type: "article", url: "/conditions/ibs/", siteName: "Chronicle" });
     expect(m.twitter).toMatchObject({ card: "summary_large_image" });
+  });
+
+  it("opens the installed app in the page's own colour", () => {
+    expect(JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"))).toMatchObject({ theme_color: THEME_COLOR.light, background_color: THEME_COLOR.light });
   });
 
   it("cuts long descriptions at a whole word", () => {

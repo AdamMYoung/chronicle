@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { ThemeProvider } from "next-themes";
+import { ThemeProvider, useTheme } from "next-themes";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { DriveAutoSync } from "@/components/drive-sync";
+import { THEME_COLOR } from "@/lib/site";
 
 function ServiceWorker() {
   useEffect(() => {
@@ -17,9 +18,27 @@ function ServiceWorker() {
   return null;
 }
 
+/**
+ * Colours the browser's bars to match the theme in use. The tags in the page
+ * follow the device's setting, which is wrong once someone picks the other theme.
+ * Browsers use the first tag that applies, so ours goes ahead of those.
+ */
+function ThemeColor() {
+  const { resolvedTheme } = useTheme();
+  useEffect(() => {
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = resolvedTheme === "dark" ? THEME_COLOR.dark : THEME_COLOR.light;
+    document.head.prepend(meta);
+    return () => meta.remove();
+  }, [resolvedTheme]);
+  return null;
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+      <ThemeColor />
       <TooltipProvider>
         {children}
         {/* Near the thumb, so Undo is easy to reach, and clear of the tabs. */}

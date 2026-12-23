@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { PRIVATE_PAGE } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "Page not found", alternates: { canonical: null }, ...PRIVATE_PAGE };
 
 export default function NotFound() {
   return (
