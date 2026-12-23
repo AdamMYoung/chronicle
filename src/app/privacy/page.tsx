@@ -30,7 +30,7 @@ const sections: LegalSection[] = [
     body: [
       <>
         Everything you enter (symptoms, food, bowel, headache, pain, sleep, period, bladder, medicines, heart rate, mood and appointment notes, plus your
-        settings) is saved in your browser&apos;s own storage, called IndexedDB, on the device you&apos;re using. It isn&apos;t sent to us.
+        settings, any backup passphrase and the name and questions you add to a GP report) is saved in your browser&apos;s own storage, called IndexedDB, on the device you&apos;re using. It isn&apos;t sent to us.
       </>,
       <>
         Some of this is health information, which the law treats as especially sensitive. Because it never reaches us, we don&apos;t process it. You stay in
@@ -50,9 +50,10 @@ const sections: LegalSection[] = [
         sends your voice. Your browser turns the sound into text, and Chronicle then works out what you mean on your device using simple rules, not AI.
       </>,
       <>
-        Some browsers (Chrome and Edge, for example) send the sound to their maker&apos;s own speech service to do that, and that service&apos;s privacy policy
-        applies. Where your browser can do it on the device, Chronicle asks it to. If you&apos;d rather nothing leaves your device, type instead: typed text isn&apos;t
-        sent anywhere. The microphone stays off until you tap the button.
+        To do that, your browser may send the sound to its maker&apos;s speech service: Google (Chrome), Apple (Safari) or Microsoft (Edge). Their privacy
+        policy then applies. Chronicle asks you before this first happens, and remembers your yes on this device until you delete all data. Where your browser
+        can do it on the device, Chronicle asks it to instead. If you&apos;d rather no sound leaves your device, type: what you type isn&apos;t sent anywhere. The
+        microphone stays off until you tap the button.
       </>,
     ],
   },
@@ -85,8 +86,9 @@ const sections: LegalSection[] = [
         lets Chronicle create, read and update its own file in a hidden app folder in your Drive. It can&apos;t see, open or change anything else in your Drive.
       </>,
       <>
-        So that the Connect button works first time, the Settings page loads Google&apos;s sign-in script when Drive sync is available. As with any
-        request to Google, Google can see your IP address when it loads. Nothing from your diary is sent.
+        So that the Connect button works first time, the Settings page loads Google&apos;s sign-in script when Drive sync is available, even if you never
+        connect. Once you have connected, it loads on every page, so that Sync works in one tap. As with any request to Google, Google can see your IP address
+        when it loads. Loading it sends nothing from your diary.
       </>,
       <>
         Chronicle uses this access only to save and load your own Chronicle backup, in your browser, so you can keep your devices in step. The data is not sent to
@@ -99,8 +101,9 @@ const sections: LegalSection[] = [
         requirements.
       </>,
       <>
-        You can disconnect at any time in Chronicle&apos;s Settings, and delete Chronicle&apos;s copy from your Drive there. You can also remove Chronicle&apos;s
-        access in your <Ext href="https://myaccount.google.com/permissions">Google Account settings</Ext>.
+        You can disconnect at any time in Chronicle&apos;s Settings, and delete Chronicle&apos;s copy from your Drive there. If Chronicle can&apos;t remove its
+        own access when you disconnect, it tells you. You can always remove it yourself in your{" "}
+        <Ext href="https://myaccount.google.com/permissions">Google Account settings</Ext>.
       </>,
     ],
   },
@@ -109,11 +112,16 @@ const sections: LegalSection[] = [
     body: [
       <>
         Chronicle&apos;s web pages are hosted by <Ext href="https://vercel.com/legal/privacy-policy">Vercel Inc.</Ext> Like any website host, Vercel
-        receives the technical details your browser sends when it loads a page, such as your IP address, browser type and the page requested. Vercel uses this
+        receives the technical details your browser sends when it loads a page, such as your IP address, browser type and the page requested. Vercel is a
+        company in the United States, so this information is handled there. It uses it
         to deliver the site, keep it secure and fix problems, and keeps it for a limited time under its own policy.
       </>,
       <>
-        This happens when the page is loaded. It never includes your diary entries, which aren&apos;t sent over the network. We don&apos;t use these logs to
+        This means the host can see which page is opened, and so which diary (for example the bowel or period diary), along with your IP address. The day or
+        entry you&apos;re looking at is kept after a # in the address, which your browser doesn&apos;t send.
+      </>,
+      <>
+        This happens when the page is loaded. It never includes what you wrote in your diary, which isn&apos;t sent to the host. We don&apos;t use these logs to
         identify or track you. Our lawful basis is our legitimate interest in running a secure website.
       </>,
     ],
@@ -125,7 +133,7 @@ const sections: LegalSection[] = [
     ],
     bullets: [
       "IndexedDB, to store your diary entries and settings",
-      "Local storage, to remember whether you chose light or dark mode",
+      "Local storage, to remember light or dark mode, the diaries you picked to filter History, and your yes to the microphone",
       "A service worker cache, so the app works offline. This holds the app's own pages and files, not your diary.",
     ],
   },
@@ -186,6 +194,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
+      updated="22 December 2026"
       intro={
         <p>
           <strong>Your diary stays on your device. We never see it.</strong> Chronicle has no accounts and no database. This page explains the few things that do

@@ -1,18 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { getTracker, type TrackerId } from "@/lib/trackers";
 import { repeatFrom } from "@/lib/repeat";
 import { useEntry } from "@/hooks/use-data";
+import { useUrlParams } from "@/hooks/use-url-params";
 import { Button } from "@/components/ui/button";
 import { TrackerForm } from "@/components/tracker-form";
 import { TrackerIcon } from "@/components/tracker-ui";
 
 export function LogClient({ type }: { type: TrackerId }) {
+  const params = useUrlParams();
+  if (!params) return null;
+  return <Log key={params.toString()} type={type} params={params} />;
+}
+
+function Log({ type, params }: { type: TrackerId; params: URLSearchParams }) {
   const tracker = getTracker(type)!;
-  const params = useSearchParams();
   const id = params.get("id");
   const like = params.get("like");
   const day = params.get("day");

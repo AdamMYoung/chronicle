@@ -24,7 +24,7 @@ export function LogSheet({ open, onOpenChange, day }: { open: boolean; onOpenCha
         {trackers.map((t) => (
           <Link
             key={t.id}
-            href={`/log/${t.id}/${other ? `?day=${other}` : ""}`}
+            href={`/log/${t.id}/${other ? `#day=${other}` : ""}`}
             onClick={close}
             className="flex min-h-22 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card p-2 text-center text-sm leading-tight font-medium transition-colors hover:bg-accent active:bg-accent"
           >

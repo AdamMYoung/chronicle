@@ -15,7 +15,7 @@
  * client with your site's origin listed under Authorised JavaScript origins).
  */
 import { getMeta, setMeta } from "@/lib/db";
-import { buildSnapshot, mergeSnapshot, parse, serialise, type MergeResult } from "./snapshot";
+import { buildSnapshot, mergeSnapshot, parse, serialise, type MergeResult, type Snapshot } from "./snapshot";
 
 export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
@@ -32,7 +32,7 @@ type GoogleOAuth = {
         callback: (r: TokenResponse) => void;
         error_callback?: (e: { type: string; message?: string }) => void;
       }) => TokenClient;
-      revoke: (token: string, done?: () => void) => void;
+      revoke: (token: string, done?: (r: { successful: boolean }) => void) => void;
       hasGrantedAllScopes: (r: TokenResponse, ...scopes: string[]) => boolean;
     };
   };
@@ -211,11 +211,18 @@ async function driveErrorMessage(res: Response): Promise<string> {
   return `Google Drive error (${res.status})${message ? `: ${message}` : ""}`;
 }
 
-async function findFile(): Promise<string | null> {
+/** Every copy, newest first. Two devices connecting at once can each make one. */
+async function findFiles(): Promise<string[]> {
   const q = encodeURIComponent(`name='${FILE_NAME}'`);
-  const res = await api(`/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&pageSize=10`);
-  const json = (await res.json()) as { files: { id: string }[] };
-  return json.files[0]?.id ?? null;
+  const ids: string[] = [];
+  let page = "";
+  do {
+    const res = await api(`/files?spaces=appDataFolder&q=${q}&orderBy=modifiedTime%20desc&fields=nextPageToken,files(id)&pageSize=100${page}`);
+    const json = (await res.json()) as { files: { id: string }[]; nextPageToken?: string };
+    ids.push(...json.files.map((f) => f.id));
+    page = json.nextPageToken ? `&pageToken=${encodeURIComponent(json.nextPageToken)}` : "";
+  } while (page);
+  return ids;
 }
 
 async function upload(fileId: string | null, body: string) {
@@ -236,20 +243,54 @@ async function upload(fileId: string | null, body: string) {
   return ((await res.json()) as { id: string }).id;
 }
 
+/**
+ * What Drive held that this version couldn't read goes back up as it was, so
+ * syncing never loses it: a newer version of Chronicle may understand it.
+ */
+function keepUnread(snap: Snapshot, skipped: unknown[]): Snapshot {
+  if (!skipped.length) return snap;
+  type Loose = { id?: unknown; updatedAt?: unknown } | null;
+  const time = (e: unknown) => Number((e as Loose)?.updatedAt) || 0;
+  const key = (e: unknown) => (typeof (e as Loose)?.id === "string" ? (e as { id: string }).id : JSON.stringify(e));
+  const all = new Map<string, unknown>(snap.entries.map((e) => [e.id, e]));
+  for (const e of skipped) {
+    const have = all.get(key(e));
+    if (have === undefined || time(e) > time(have)) all.set(key(e), e);
+  }
+  return { ...snap, entries: [...all.values()] as Snapshot["entries"] };
+}
+
 /** Pull the cloud copy, merge it locally, then push the merged result back. */
 export async function syncWithDrive(): Promise<MergeResult> {
   // Anything saved after this moment counts as not yet synced.
   const startedAt = Date.now();
   const passphrase = (await getMeta<string>("syncPassphrase", "")) || undefined;
-  const fileId = await findFile();
-  let result: MergeResult = { added: 0, updated: 0, unchanged: 0 };
-  if (fileId) {
-    const res = await api(`/files/${fileId}?alt=media`);
-    const text = await res.text();
-    if (text.trim()) result = await mergeSnapshot(await parse(text, passphrase));
+  const [fileId = null, ...extras] = await findFiles();
+  const result: MergeResult = { added: 0, updated: 0, unchanged: 0, skipped: [] };
+  const merge = async (id: string) => {
+    const text = await (await api(`/files/${id}?alt=media`)).text();
+    if (!text.trim()) return;
+    const r = await mergeSnapshot(await parse(text, passphrase));
+    result.added += r.added;
+    result.updated += r.updated;
+    result.unchanged += r.unchanged;
+    result.skipped.push(...r.skipped);
+  };
+  if (fileId) await merge(fileId);
+  // Spare copies are merged in too. One that can't be read is left alone.
+  const merged: string[] = [];
+  for (const id of extras) {
+    try {
+      await merge(id);
+      merged.push(id);
+    } catch (e) {
+      console.warn("Couldn't merge a spare Drive copy", e);
+    }
   }
-  const snap = await buildSnapshot();
+  const snap = keepUnread(await buildSnapshot(), result.skipped);
   await upload(fileId, await serialise(snap, passphrase));
+  // Only now that everything in them is in the main copy. A failed delete is tried again next time.
+  for (const id of merged) await api(`/files/${id}`, { method: "DELETE" }).catch(() => {});
   await setMeta("driveConnected", true);
   await setMeta("driveLastSync", startedAt);
   return result;
@@ -268,15 +309,34 @@ export async function syncNow(): Promise<MergeResult> {
 /** Remove the copy stored in the user's Drive and disconnect. */
 export async function deleteCloudCopy() {
   await authorise("");
-  const id = await findFile();
-  if (id) await api(`/files/${id}`, { method: "DELETE" });
+  for (const id of await findFiles()) await api(`/files/${id}`, { method: "DELETE" });
   await disconnectDrive();
 }
 
-export async function disconnectDrive() {
-  if (token && window.google) window.google.accounts.oauth2.revoke(token.value);
+/** Where people can take Chronicle's access away themselves. */
+export const GOOGLE_PERMISSIONS_URL = "https://myaccount.google.com/permissions";
+
+/** Ask Google to end Chronicle's access. Only possible while we hold a token. */
+function revokeAccess(): Promise<boolean> {
+  const oauth = window.google?.accounts?.oauth2;
+  if (!oauth || !token || token.expires <= Date.now()) return Promise.resolve(false);
+  const value = token.value;
+  return new Promise((resolve) => {
+    // Google may never answer, offline for example.
+    const giveUp = setTimeout(() => resolve(false), 5000);
+    oauth.revoke(value, (r) => {
+      clearTimeout(giveUp);
+      resolve(!!r?.successful);
+    });
+  });
+}
+
+/** Disconnect this device. `revoked` is false if Google still lists Chronicle as having access. */
+export async function disconnectDrive(): Promise<{ revoked: boolean }> {
+  const revoked = await revokeAccess();
   setToken(null);
   await setMeta("driveConnected", false);
+  return { revoked };
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;

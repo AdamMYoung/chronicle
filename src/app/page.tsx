@@ -61,7 +61,7 @@ function WeekStrip() {
         return (
           <Link
             key={d}
-            href={`/calendar/?day=${d}`}
+            href={`/calendar/#day=${d}`}
             className="flex flex-col items-center gap-1 rounded-xl border bg-card py-2 text-xs hover:bg-accent"
             aria-label={`${d}: ${list.length} entries`}
           >

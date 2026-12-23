@@ -55,6 +55,6 @@ export function againFor(entry: Entry): { label: string; now: boolean; run: (go:
   return {
     now,
     label: now ? "Log again now" : "Log another like this",
-    run: (go) => (now ? void logRepeat(tracker, same) : go(`/log/${entry.type}/?like=${entry.id}`)),
+    run: (go) => (now ? void logRepeat(tracker, same) : go(`/log/${entry.type}/#like=${entry.id}`)),
   };
 }

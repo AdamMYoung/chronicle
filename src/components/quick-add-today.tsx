@@ -126,7 +126,7 @@ function Drinks() {
         <Link href="/log/drink/" className={`${pill} text-muted-foreground`}>
           Other…
         </Link>
-        <Link href="/log/drink/?allDay=1" className={`${pill} text-muted-foreground`}>
+        <Link href="/log/drink/#allDay=1" className={`${pill} text-muted-foreground`}>
           Whole-day total
         </Link>
       </div>

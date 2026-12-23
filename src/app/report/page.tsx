@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { useEntries, usePersistentState } from "@/hooks/use-data";
+import { csvCell } from "@/lib/csv";
 import type { Entry } from "@/lib/db";
 import { TRACKERS, getTracker } from "@/lib/trackers";
 import { dayLabel, entryRows, timeLabel } from "@/lib/format";
@@ -46,10 +47,6 @@ function avgOf(entries: Entry[], type: string, field: string) {
   return xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : undefined;
 }
 
-function csvEscape(s: string) {
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
 function downloadCsv(entries: Entry[], from: string, to: string) {
   const rows = [["Date", "Time", "Diary", "Details", "Notes"]];
   for (const e of [...entries].reverse()) {
@@ -64,7 +61,7 @@ function downloadCsv(entries: Entry[], from: string, to: string) {
       e.note ?? "",
     ]);
   }
-  const blob = new Blob([rows.map((r) => r.map(csvEscape).join(",")).join("\n")], { type: "text/csv" });
+  const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `chronicle-diary-${from}-to-${to}.csv`;

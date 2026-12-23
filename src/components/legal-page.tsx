@@ -10,11 +10,11 @@ export interface LegalSection {
 }
 
 /** Shared layout for the privacy policy and terms of use. */
-export function LegalPage({ title, intro, sections }: { title: string; intro: React.ReactNode; sections: LegalSection[] }) {
+export function LegalPage({ title, intro, sections, updated = LAST_UPDATED }: { title: string; updated?: string; intro: React.ReactNode; sections: LegalSection[] }) {
   return (
     <article className="mx-auto max-w-2xl leading-relaxed">
       <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Last updated {LAST_UPDATED}</p>
+      <p className="mt-1 text-sm text-muted-foreground">Last updated {updated}</p>
       <div className="mt-4 rounded-2xl border bg-secondary/50 p-4">{intro}</div>
 
       <nav aria-label="On this page" className="mt-6 rounded-2xl border p-4 text-sm">

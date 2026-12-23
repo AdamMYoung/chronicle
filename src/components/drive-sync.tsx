@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useMeta, usePendingChanges } from "@/hooks/use-data";
 import { useDriveAccess } from "@/hooks/use-drive";
 import { flushAutoSync, preloadGis, syncNow } from "@/lib/sync/google-drive";
+import { skippedNote } from "@/lib/sync/snapshot";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -79,7 +80,7 @@ export function DriveSyncBanner() {
           try {
             const r = await syncNow();
             setSynced(true);
-            toast.success(r.added + r.updated ? `Synced. ${r.added + r.updated} entries updated from Drive.` : "Synced with Google Drive");
+            toast.success((r.added + r.updated ? `Synced. ${r.added + r.updated} entries updated from Drive.` : "Synced with Google Drive.") + skippedNote(r));
           } catch (e) {
             toast.error((e as Error).message);
           } finally {

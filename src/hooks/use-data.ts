@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, isLive, setMeta, type Entry } from "@/lib/db";
 import type { TrackerId } from "@/lib/trackers";
+import { readable, readableAll } from "@/lib/entry-shape";
 
 /** Live list of non-deleted entries, newest first, optionally filtered. */
 export function useEntries(opts: { from?: string; to?: string; types?: TrackerId[] } = {}) {
@@ -16,7 +17,7 @@ export function useEntries(opts: { from?: string; to?: string; types?: TrackerId
           ? db.entries.where("day").between(from ?? "0000-00-00", to ?? "9999-99-99", true, true)
           : db.entries.toCollection();
       coll = coll.filter((e) => isLive(e) && (!types || types.length === 0 || types.includes(e.type)));
-      const rows = await coll.toArray();
+      const rows = readableAll(await coll.toArray());
       return rows.sort((a, b) => b.at.localeCompare(a.at));
     },
     [key],
@@ -27,7 +28,7 @@ export function useEntries(opts: { from?: string; to?: string; types?: TrackerId
 export function useEntry(id: string | null | undefined) {
   return useLiveQuery(async () => {
     const e = id ? await db.entries.get(id) : undefined;
-    return e && isLive(e) ? e : null;
+    return e && isLive(e) ? readable(e) : null;
   }, [id]);
 }
 

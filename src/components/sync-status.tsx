@@ -8,6 +8,7 @@ import { useMeta, usePendingChanges } from "@/hooks/use-data";
 import { useDriveAccess } from "@/hooks/use-drive";
 import { changesLabel } from "./drive-sync";
 import { syncNow } from "@/lib/sync/google-drive";
+import { skippedNote } from "@/lib/sync/snapshot";
 import { Button } from "@/components/ui/button";
 
 function ago(ts: number) {
@@ -55,7 +56,7 @@ export function SyncStatus() {
           setBusy(true);
           try {
             const r = await syncNow();
-            toast.success(`Synced${r.added + r.updated ? ` · ${r.added + r.updated} entries updated` : ""}`);
+            toast.success(`Synced${r.added + r.updated ? ` · ${r.added + r.updated} entries updated` : ""}.${skippedNote(r)}`);
           } catch (e) {
             toast.error((e as Error).message);
           } finally {

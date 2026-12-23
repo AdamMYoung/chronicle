@@ -11,6 +11,7 @@ import Dexie, { type EntityTable } from "dexie";
 import type { TrackerId } from "./trackers";
 import { migrateSleepNaps } from "./migrations";
 import { HISTORY_KEY } from "./history-view";
+import { clearSpeechConsent } from "./voice/consent";
 
 export type FieldValue = string | number | boolean | string[] | null | undefined;
 
@@ -119,7 +120,8 @@ export async function wipeAllData() {
     await db.entries.clear();
     await db.meta.clear();
   });
-  // Remembered screen state lives outside the database, so a wipe has to clear it too.
+  // Remembered choices live outside the database, so a wipe has to clear them too.
+  clearSpeechConsent();
   try {
     window.localStorage.removeItem(HISTORY_KEY);
   } catch {

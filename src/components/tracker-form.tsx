@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { db, isLive, saveEntry, type Entry, type FieldValue } from "@/lib/db";
 import type { Field, Tracker } from "@/lib/trackers";
 import { toLocalInput } from "@/lib/format";
+import { readableAll } from "@/lib/entry-shape";
 import { removeEntry } from "@/lib/entry-actions";
 import { scheduleAutoSync } from "@/lib/sync/google-drive";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,7 @@ const TIME_SHORTCUTS = [
 export function useRecentSymptoms() {
   return (
     useLiveQuery(async () => {
-      const rows = await db.entries.where("type").equals("symptom").filter(isLive).reverse().limit(200).toArray();
+      const rows = readableAll(await db.entries.where("type").equals("symptom").filter(isLive).reverse().limit(200).toArray());
       const counts = new Map<string, number>();
       for (const r of rows) for (const s of (r.values.symptoms as string[]) ?? []) counts.set(s, (counts.get(s) ?? 0) + 1);
       return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => s);

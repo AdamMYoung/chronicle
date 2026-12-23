@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { giveSpeechConsent, hasSpeechConsent } from "@/lib/voice/consent";
 import { Listener, type ListenError, type ListenState, type RecognitionCtor } from "@/lib/voice/listen";
 
 type LocalCheck = { available?: (o: { langs: string[]; processLocally: boolean }) => Promise<string> };
@@ -18,7 +19,7 @@ function settings(iphone: string, mac: string) {
   // An iPad says it is a Mac, but a Mac has no touch screen.
   return /mac/i.test(navigator.userAgent) && !/iphone|ipad/i.test(navigator.userAgent) && navigator.maxTouchPoints < 2 ? mac : iphone;
 }
-const MESSAGES: Record<ListenError, string | (() => string)> = {
+const MESSAGES: Record<Exclude<ListenError, "needs-consent">, string | (() => string)> = {
   "speech-off": () =>
     `Speech to text is turned off on this device. To turn it on, open ${settings("Settings, then General, then Keyboard, and turn on Enable Dictation", "System Settings, then Keyboard, and turn on Dictation")}. Then come back and try again. You can also type instead.`,
   "speech-blocked": () =>
@@ -72,6 +73,8 @@ export function useSpeech(onText: (text: string) => void, { once = false }: { /*
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [slow, setSlow] = useState(false);
+  /** Waiting for a yes before the sound may leave the device. */
+  const [needsConsent, setNeedsConsent] = useState(false);
   const listener = useRef<Listener | null>(null);
   const cb = useRef(onText);
 
@@ -86,6 +89,7 @@ export function useSpeech(onText: (text: string) => void, { once = false }: { /*
     checkAhead();
     const l = new Listener(C, {
       local: () => localReady,
+      mayGoOnline: () => hasSpeechConsent(),
       permission: () => permission,
       // Every browser on an iPhone is Safari underneath, and says Apple here.
       asksMore: () => /apple/i.test(navigator.vendor),
@@ -95,6 +99,12 @@ export function useSpeech(onText: (text: string) => void, { once = false }: { /*
       onState: setState,
       onText: (t) => cb.current(t),
       onError: (e) => {
+        if (e === "needs-consent") {
+          // On-device recognition failed, so go straight to the usual engine once allowed.
+          localReady = false;
+          setNeedsConsent(true);
+          return;
+        }
         const m = MESSAGES[e];
         setError(typeof m === "string" ? m : m());
       },
@@ -110,12 +120,25 @@ export function useSpeech(onText: (text: string) => void, { once = false }: { /*
     };
   }, [once]);
 
-  /** `already` is what is in the box, so talking adds to it. */
+  /** `already` is what is in the box, so talking adds to it. False if it has to ask first. */
   const start = useCallback((already = "") => {
     setError(null);
+    const ask = !localReady && !hasSpeechConsent();
+    setNeedsConsent(ask);
+    if (ask) return false;
     setAsking(permission !== "granted" || /apple/i.test(navigator.vendor));
     listener.current?.start(already);
+    return true;
   }, []);
+  /** The yes. Call straight from the tap, so the microphone can open. */
+  const allow = useCallback(
+    (already = "") => {
+      giveSpeechConsent();
+      start(already);
+    },
+    [start],
+  );
+  const decline = useCallback(() => setNeedsConsent(false), []);
   useEffect(() => {
     if (state !== "starting") return;
     const t = setTimeout(() => setSlow(true), 5000);
@@ -138,6 +161,9 @@ export function useSpeech(onText: (text: string) => void, { once = false }: { /*
     /** Still not open after a few seconds, so offer another go. */
     slow: slow && state === "starting",
     error,
+    needsConsent,
+    allow,
+    decline,
     start,
     restart,
     stop,

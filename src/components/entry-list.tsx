@@ -29,7 +29,7 @@ function EntryMenu({ entry, open, onOpenChange }: { entry: Entry; open: boolean;
         {entry.note && <span className="mt-1 block text-muted-foreground">{entry.note}</span>}
       </p>
       <div className="-mx-2 grid gap-0.5">
-        <button type="button" className={sheetRow} onClick={then(() => router.push(`/log/${entry.type}/?id=${entry.id}`))}>
+        <button type="button" className={sheetRow} onClick={then(() => router.push(`/log/${entry.type}/#id=${entry.id}`))}>
           <Pencil className="text-primary" /> Edit
         </button>
         {again && (
@@ -61,7 +61,7 @@ export function EntryRow({ entry }: { entry: Entry }) {
         onHold={() => setMenu(true)}
       >
         <div className="flex items-center rounded-xl transition-colors hover:bg-accent has-[a:active]:bg-accent">
-          <Link href={`/log/${entry.type}/?id=${entry.id}`} draggable={false} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2.5 pl-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+          <Link href={`/log/${entry.type}/#id=${entry.id}`} draggable={false} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2.5 pl-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
             <TrackerIcon tracker={tracker} className="size-9" />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
