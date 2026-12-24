@@ -66,10 +66,10 @@ export function useRecords<K extends RecordKind>(kind: K) {
   }, [kind]);
 }
 
-/** Entries and records changed on this device since the last successful Google Drive sync. */
-export function usePendingChanges() {
+/** Entries and records changed on this device since the last Google Drive sync, or the last backup file. */
+export function usePendingChanges(since: "driveLastSync" | "lastBackupAt" = "driveLastSync") {
   return useLiveQuery(async () => {
-    const last = ((await db.meta.get("driveLastSync"))?.value as number | undefined) ?? 0;
+    const last = ((await db.meta.get(since))?.value as number | undefined) ?? 0;
     return (await db.entries.where("updatedAt").above(last).count()) + (await db.records.where("updatedAt").above(last).count());
-  }, []);
+  }, [since]);
 }

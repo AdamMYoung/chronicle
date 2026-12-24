@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/fields";
 import { EntryRow } from "@/features/diary/entry-list";
 import { DOT, PageHeader } from "@/components/tracker-ui";
+import { DIARY_VIEWS, PageTabs } from "@/components/view-tabs";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const key = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
@@ -86,7 +87,8 @@ function Calendar({ initial }: { initial: string }) {
 
   return (
     <>
-      <PageHeader title="Calendar" description="Darker days had higher symptom, pain or headache scores. Dots show which diaries you filled in." />
+      <PageHeader title="History" description="Darker days had higher symptom, pain or headache scores. Dots show which diaries you filled in." />
+      <PageTabs label="History" tabs={DIARY_VIEWS} current="/calendar/" />
 
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         <Chip selected={types.length === 0} onClick={() => setTypes([])} className="shrink-0">

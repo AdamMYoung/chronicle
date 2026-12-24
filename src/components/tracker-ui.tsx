@@ -34,13 +34,16 @@ export function TrackerIcon({ tracker, className }: { tracker: Tracker; classNam
 export function useVisibleTrackers() {
   const [hidden, , loaded] = useSetting("hiddenTrackers");
   const [order, setOrder] = useSetting("trackerOrder");
-  const all = inOrder(TRACKERS, order);
+  const [starter] = useSetting("starterOrder");
+  const all = inOrder(TRACKERS, order.length ? order : starter);
   return {
     /** Every diary in this person's order, hidden ones included. */
     all,
     trackers: all.filter((t) => !hidden.includes(t.id)),
     /** Save a new order for some or all of them. */
     reorder: (ids: string[]) => setOrder(mergeOrder(all.map((t) => t.id), ids)),
+    /** Someone has put them in an order themselves, so nothing should move them. */
+    ownOrder: order.length > 0,
     loaded,
   };
 }

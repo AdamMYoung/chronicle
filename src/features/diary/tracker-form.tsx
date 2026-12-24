@@ -18,6 +18,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BristolPicker, Chip, MultiSelect, NumberField, ScalePicker, SingleSelect, SymptomPicker } from "@/components/fields";
 import { References } from "@/components/references";
 import { RegionMapPicker } from "@/components/region-map";
+import { StartTimer } from "@/features/timer/timer-bar";
+import { useSetting } from "@/hooks/use-data";
 import { QuickRepeat } from "./quick-repeat";
 import { BODY_MAP, HEAD_MAP } from "@/lib/body-map";
 
@@ -36,15 +38,17 @@ const TIME_SHORTCUTS = [
   { label: "Yesterday", ms: 24 * 60 * 60_000 },
 ];
 
+/** Symptoms to offer first: the ones picked during setup, then the most logged. */
 export function useRecentSymptoms() {
-  return (
+  const [watched] = useSetting("watchedSymptoms");
+  const logged =
     useLiveQuery(async () => {
       const rows = readableAll(await db.entries.where("type").equals("symptom").filter(isLive).reverse().limit(200).toArray());
       const counts = new Map<string, number>();
       for (const r of rows) for (const s of (r.values.symptoms as string[]) ?? []) counts.set(s, (counts.get(s) ?? 0) + 1);
       return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => s);
-    }, []) ?? []
-  );
+    }, []) ?? [];
+  return [...new Set([...watched, ...logged])];
 }
 
 export function FieldInput({ field, value, onChange, recent }: { field: Field; value: FieldValue; onChange: (v: FieldValue) => void; recent: string[] }) {
@@ -101,7 +105,20 @@ export function FieldInput({ field, value, onChange, recent }: { field: Field; v
     case "date":
       return <Input id={field.id} type="date" className="h-11 max-w-48 text-base" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || undefined)} />;
     case "text":
-      return <Input id={field.id} className="h-11 text-base" placeholder={field.placeholder} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
+      return (
+        <>
+          <Input id={field.id} className="h-11 text-base" placeholder={field.placeholder} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />
+          {field.suggestions && !value && (
+            <div className="flex flex-wrap gap-2">
+              {field.suggestions.map((s) => (
+                <Chip key={s} selected={false} onClick={() => onChange(s)}>
+                  {s}
+                </Chip>
+              ))}
+            </div>
+          )}
+        </>
+      );
     case "textarea":
       return <Textarea id={field.id} className="min-h-20 text-base" placeholder={field.placeholder} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
   }
@@ -291,6 +308,7 @@ export function TrackerForm({
         save();
       }}
     >
+      {!entry && !start && !inDialog && <StartTimer tracker={tracker} onStarted={() => router.push("/")} />}
       {!entry && !start && (
         <QuickRepeat
           tracker={tracker}

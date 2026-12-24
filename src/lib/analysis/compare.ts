@@ -56,10 +56,10 @@ export function changeDates(entries: Entry[]): { day: string; label: string }[] 
     if (!name) continue;
     const key = name.toLowerCase();
     const reason = e.values.reason;
-    // A regular medicine's first entry is a start, even if nobody ticked "started".
-    const started = reason === "new" || (reason === "regular" && !seen.has(key));
+    // A regular medicine may have been going long before the diary, so its first entry isn't called a start.
+    if (reason === "new") out.set(`${key}+${e.day}`, { day: e.day, label: `Started ${name}` });
+    else if (reason === "regular" && !seen.has(key)) out.set(`${key}+${e.day}`, { day: e.day, label: `First logged ${name}` });
     seen.add(key);
-    if (started) out.set(`${key}+${e.day}`, { day: e.day, label: `Started ${name}` });
     if (reason === "stopped") out.set(`${key}-${e.day}`, { day: e.day, label: `Stopped ${name}` });
   }
   return [...out.values()].reverse();

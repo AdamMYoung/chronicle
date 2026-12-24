@@ -25,18 +25,20 @@ export interface TodayFacts {
   snoozed: Record<string, number>;
 }
 
-/** Never more than this at once, however much there is to say. */
-export const MAX_PROMPTS = 2;
+/** One at a time, however much there is to say. Dealing with it, or putting it off, brings up the next. */
+export const MAX_PROMPTS = 1;
 
-/** The few things worth asking about right now, most pressing first. */
+/** What is worth asking about right now, most pressing first. */
 export function choosePrompts(f: TodayFacts): Prompt[] {
   const out: Prompt[] = [];
   const due = (type: string) => f.visible.includes(type) && !f.loggedToday.includes(type);
 
   const [next] = f.agenda.upcoming;
-  if (next && next.day <= shiftDay(f.today, 3)) out.push({ id: `soon-${next.id}`, kind: "appointment-soon", entry: next });
+  const soon: Prompt[] = next ? [{ id: `soon-${next.id}`, kind: "appointment-soon", entry: next }] : [];
+  if (next?.day <= shiftDay(f.today, 1)) out.push(...soon);
   const [after] = f.agenda.toWriteUp;
   if (after) out.push({ id: `after-${after.id}`, kind: "appointment-after", entry: after });
+  if (next?.day > shiftDay(f.today, 1) && next.day <= shiftDay(f.today, 3)) out.push(...soon);
   if (f.hour >= 4 && f.hour < 12 && due("sleep")) out.push({ id: "sleep", kind: "sleep" });
   if (f.hour >= 17 && due("recap")) out.push({ id: "recap", kind: "recap" });
   const [follow] = f.agenda.followUps;

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useLongPress } from "@/hooks/use-long-press";
 import { LogSheet } from "@/features/diary/log-sheet";
-import { NAV_LEARN, NAV_MAIN, NAV_SETTINGS, isActive, type NavItem } from "./nav";
+import { MENU, SETTINGS_ITEM, TABS_LEFT, TABS_RIGHT, isActive, type NavItem } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 import { SyncStatus } from "@/features/sync/sync-status";
 import { DriveSyncBanner } from "@/features/sync/drive-sync";
@@ -30,7 +30,7 @@ function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
   return (
     <ul className="grid gap-0.5">
       {items.map((item) => {
-        const active = isActive(pathname, item.href);
+        const active = isActive(pathname, item);
         return (
           <li key={item.href}>
             <Link
@@ -55,20 +55,24 @@ function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Main" className="flex flex-1 flex-col gap-6">
-      <NavLinks items={NAV_MAIN} onNavigate={onNavigate} />
-      <div>
-        <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/80">Learn</p>
-        <NavLinks items={NAV_LEARN} onNavigate={onNavigate} />
-      </div>
+      {MENU.map((group) => (
+        <div key={group.title ?? "main"}>
+          {group.title && <p className="px-3 pb-1 text-xs font-semibold text-muted-foreground">{group.title}</p>}
+          <NavLinks items={group.items} onNavigate={onNavigate} />
+        </div>
+      ))}
       <div className="mt-auto grid gap-2">
-        <NavLinks items={[NAV_SETTINGS]} onNavigate={onNavigate} />
+        <NavLinks items={[SETTINGS_ITEM]} onNavigate={onNavigate} />
         <SyncStatus />
       </div>
     </nav>
   );
 }
 
-const MOBILE_TABS: NavItem[] = [NAV_MAIN[0], NAV_MAIN[2], NAV_MAIN[1], NAV_MAIN[4], NAV_MAIN[5]];
+const MOBILE_TABS: NavItem[] = [...TABS_LEFT, { href: "/log/", label: "Log", icon: Plus }, ...TABS_RIGHT];
+
+/** Pages reached from another page, so they need a way back. */
+const HAS_BACK = ["/voice", "/report", "/story", "/results", "/plans", "/setup"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -78,7 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Hold the plus to go straight to talking.
   const hold = useLongPress(() => router.push("/voice/"));
   // Pages below a tab get a way back: a home-screen app has no browser buttons.
-  const inner = pathname.split("/").filter(Boolean).length > 1 || pathname.startsWith("/voice");
+  const inner = pathname.split("/").filter(Boolean).length > 1 || HAS_BACK.some((p) => pathname.startsWith(p));
   const back = () => (window.history.length > 1 ? router.back() : router.push("/"));
 
   return (
@@ -86,6 +90,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="no-print sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 border-r bg-sidebar p-4 lg:flex">
         <Brand />
+        <Button className="h-11 text-base" render={<Link href="/log/" />} nativeButton={false}>
+          <Plus /> Log something
+        </Button>
         <SidebarContent />
       </aside>
 
@@ -144,7 +151,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <ul className="grid grid-cols-5">
             {MOBILE_TABS.map((item) => {
-              const active = isActive(pathname, item.href);
+              const active = isActive(pathname, item);
               const isLog = item.href === "/log/";
               return (
                 <li key={item.href} className="flex justify-center">

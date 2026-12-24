@@ -10,7 +10,7 @@ import { BottomSheet, sheetRow } from "@/components/ui/bottom-sheet";
 import { SwipeRow } from "./swipe-row";
 import type { Entry } from "@/lib/db";
 import { getTracker } from "@/lib/trackers";
-import { dayLabel, summarise, timeLabel, todayKey, shiftDay } from "@/lib/format";
+import { addedLater, dayLabel, summarise, timeLabel, todayKey, shiftDay } from "@/lib/format";
 import { TrackerIcon } from "@/components/tracker-ui";
 
 /** Everything that can be done to an entry, for a hold or the "more" button. */
@@ -47,7 +47,7 @@ function EntryMenu({ entry, open, onOpenChange }: { entry: Entry; open: boolean;
 }
 
 /** Tap to edit, swipe left to delete, swipe right to log again, hold (or the dots) for all of them. */
-export function EntryRow({ entry }: { entry: Entry }) {
+export function EntryRow({ entry, showDay }: { entry: Entry; showDay?: boolean }) {
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const tracker = getTracker(entry.type);
@@ -66,7 +66,10 @@ export function EntryRow({ entry }: { entry: Entry }) {
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
                 <span className="font-medium">{tracker.short}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{timeLabel(entry.at, entry.allDay)}</span>
+                <span className="truncate text-xs text-muted-foreground tabular-nums">
+                  {showDay ? dayLabel(entry.day) : timeLabel(entry.at, entry.allDay)}
+                  {addedLater(entry) && " · added later"}
+                </span>
               </div>
               <p className="truncate text-sm text-muted-foreground">{summarise(entry) || entry.note || "—"}</p>
             </div>

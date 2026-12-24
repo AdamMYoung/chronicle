@@ -25,6 +25,8 @@ export const SETTINGS = {
   hiddenTrackers: setting<string[]>([], isStrings),
   /** Set once someone drags their diaries about. Until then the most used come first. */
   trackerOrder: setting<string[]>([], isStrings),
+  /** The order setup suggested. Only used where someone has no use or order of their own yet. */
+  starterOrder: setting<string[]>([], isStrings),
   welcomeDone: setting(false, isBoolean),
   /** Symptoms picked during setup, offered first in the symptom diary. */
   watchedSymptoms: setting<string[]>([], isStrings),

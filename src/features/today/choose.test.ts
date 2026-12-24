@@ -17,16 +17,18 @@ describe("prompts on Today", () => {
     expect(kinds({ loggedToday: ["sleep"] })).toEqual([]);
     expect(kinds({ visible: [] })).toEqual([]);
   });
-  it("put an appointment first, and never show more than a couple", () => {
+  it("come one at a time, an appointment tomorrow before anything else", () => {
     const all = { agenda: { ...none, upcoming: [appt("2026-03-11")], toWriteUp: [appt("2026-03-09")] }, missed: ["2026-03-08"], backupDue: true };
-    expect(kinds(all)).toEqual(["appointment-soon", "appointment-after"]);
+    expect(kinds(all)).toEqual(["appointment-soon"]);
     expect(choosePrompts(facts(all))).toHaveLength(MAX_PROMPTS);
+    // Two days off can wait until yesterday's has been written up.
+    expect(kinds({ agenda: { ...all.agenda, upcoming: [appt("2026-03-12")] } })).toEqual(["appointment-after"]);
     expect(kinds({ agenda: { ...none, upcoming: [appt("2026-04-20")] } })).toEqual(["sleep"]);
   });
   it("stay away once put off, making room for the next", () => {
     const base = { hour: 14, missed: ["2026-03-08"], backupDue: true };
     expect(kinds({ ...base, snoozed: { missed: 2000 } })).toEqual(["backup"]);
-    expect(kinds({ ...base, snoozed: { missed: 500 } })).toEqual(["missed", "backup"]);
+    expect(kinds({ ...base, snoozed: { missed: 500 } })).toEqual(["missed"]);
   });
 });
 

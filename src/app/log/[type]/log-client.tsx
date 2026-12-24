@@ -4,7 +4,11 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { getTracker, type TrackerId } from "@/lib/trackers";
 import { repeatFrom } from "@/lib/repeat";
-import { useEntry } from "@/hooks/use-data";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { stopTimer } from "@/features/timer/duration";
+import { useTimers } from "@/features/timer/use-timers";
+import { useEntry, useSetting } from "@/hooks/use-data";
 import { useUrlParams } from "@/hooks/use-url-params";
 import { Button } from "@/components/ui/button";
 import { TrackerForm } from "@/features/diary/tracker-form";
@@ -24,8 +28,15 @@ function Log({ type, params }: { type: TrackerId; params: URLSearchParams }) {
   const entry = useEntry(id);
   const model = useEntry(like);
   const editing = !!id;
+  const router = useRouter();
+  // A timer that was just stopped fills in how long. It's only cleared once saved, so going back loses nothing.
+  const { timerFor, clear } = useTimers();
+  const [, , timersLoaded] = useSetting("runningTimers");
+  const [openedAt] = useState(() => Date.now());
+  const wantsTimer = params.get("timer") === "1";
+  const timer = wantsTimer ? timerFor(type) : undefined;
 
-  if ((editing && entry === undefined) || (like && model === undefined)) return null; // loading from IndexedDB
+  if ((editing && entry === undefined) || (like && model === undefined) || (wantsTimer && !timersLoaded)) return null; // loading from IndexedDB
   if (editing && !entry)
     return (
       <div className="mx-auto max-w-2xl rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
@@ -39,7 +50,8 @@ function Log({ type, params }: { type: TrackerId; params: URLSearchParams }) {
   // Another one like an old entry, or one for a day picked on the calendar.
   const values = model ? repeatFrom(tracker, model)?.values : undefined;
   const at = day && /^\d{4}-\d\d-\d\d$/.test(day) ? new Date(`${day}T12:00`).toISOString() : undefined;
-  const start = values || at ? { values: values ?? {}, at } : undefined;
+  const start = (timer && stopTimer(tracker, timer, openedAt)) ?? (values || at ? { values: values ?? {}, at } : undefined);
+  const timed = timer && (() => void clear(type).then(() => router.push("/")));
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -59,7 +71,7 @@ function Log({ type, params }: { type: TrackerId; params: URLSearchParams }) {
         <p className="mt-2 text-sm text-muted-foreground">{tracker.why}</p>
       </details>
 
-      <TrackerForm key={entry?.id ?? "new"} tracker={tracker} entry={entry ?? undefined} start={start} initialAllDay={params.get("allDay") === "1"} />
+      <TrackerForm key={entry?.id ?? "new"} tracker={tracker} entry={entry ?? undefined} start={start} onSaved={timed} initialAllDay={params.get("allDay") === "1"} />
     </div>
   );
 }

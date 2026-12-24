@@ -21,7 +21,7 @@ describe("before and after", () => {
   });
   it("offers medicines that started or stopped, newest first", () => {
     const med = (d: number, name: string, reason?: string) => makeEntry("medication", { name, reason }, on(d));
-    expect(changeDates([med(1, "Mebeverine", "new"), med(2, "Mebeverine", "regular"), med(3, "Vitamin D", "regular"), med(4, "Paracetamol", "as-needed"), med(9, "Mebeverine", "stopped")]).map((c) => c.label)).toEqual(["Stopped Mebeverine", "Started Vitamin D", "Started Mebeverine"]);
+    expect(changeDates([med(1, "Mebeverine", "new"), med(2, "Mebeverine", "regular"), med(3, "Vitamin D", "regular"), med(4, "Paracetamol", "as-needed"), med(9, "Mebeverine", "stopped")]).map((c) => c.label)).toEqual(["Stopped Mebeverine", "First logged Vitamin D", "Started Mebeverine"]);
   });
 });
 

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/fields";
 import { EntriesByDay } from "@/features/diary/entry-list";
 import { PageHeader } from "@/components/tracker-ui";
+import { DIARY_VIEWS, PageTabs } from "@/components/view-tabs";
 
 const PAGE = 60;
 
@@ -52,6 +53,7 @@ export default function HistoryPage() {
             <span className="hidden pointer-coarse:inline">Tap to edit. Swipe left to delete, or right to log it again.</span>
           </>
         } />
+      <PageTabs label="History" tabs={DIARY_VIEWS} current="/history/" />
       <div className="mb-6 grid gap-3">
         <div className="relative max-w-md">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />

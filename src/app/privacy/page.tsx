@@ -29,8 +29,8 @@ const sections: LegalSection[] = [
     heading: "Your diary entries",
     body: [
       <>
-        Everything you enter (symptoms, food, bowel, headache, pain, sleep, period, bladder, medicines, heart rate, mood and appointment notes, plus your
-        settings, any backup passphrase and the name and questions you add to a GP report) is saved in your browser&apos;s own storage, called IndexedDB, on the device you&apos;re using. It isn&apos;t sent to us.
+        Everything you enter (symptoms, food, bowel, headache, pain, sleep, period, bladder, medicines, heart rate, mood, daily life, test results and appointment notes, plus your
+        diary plans, usuals, timeline, settings, any backup passphrase and the name and questions you add to a GP report) is saved in your browser&apos;s own storage, called IndexedDB, on the device you&apos;re using. It isn&apos;t sent to us.
       </>,
       <>
         Some of this is health information, which the law treats as especially sensitive. Because it never reaches us, we don&apos;t process it. You stay in
@@ -38,7 +38,7 @@ const sections: LegalSection[] = [
       </>,
       <>
         Your browser can delete website storage, for example if your device runs low on space or you clear your browsing data. We can&apos;t recover it for you,
-        so please keep a backup (see below).
+        so please keep a backup (see below). After your first entry, Chronicle asks your browser to keep it.
       </>,
     ],
   },
@@ -118,7 +118,8 @@ const sections: LegalSection[] = [
       </>,
       <>
         This means the host can see which page is opened, and so which diary (for example the bowel or period diary), along with your IP address. The day or
-        entry you&apos;re looking at is kept after a # in the address, which your browser doesn&apos;t send.
+        entry you&apos;re looking at is kept after a # in the address, which your browser doesn&apos;t send. After your first visit, your browser also downloads the
+        rest of Chronicle&apos;s pages so they work offline.
       </>,
       <>
         This happens when the page is loaded. It never includes what you wrote in your diary, which isn&apos;t sent to the host. We don&apos;t use these logs to
@@ -194,7 +195,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="22 December 2026"
+      updated="24 December 2026"
       intro={
         <p>
           <strong>Your diary stays on your device. We never see it.</strong> Chronicle has no accounts and no database. This page explains the few things that do
