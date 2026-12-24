@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Square } from "lucide-react";
 import { db, isLive } from "@/lib/db";
 import { readableAll } from "@/lib/entry-shape";
-import { useSpeech } from "@/hooks/use-speech";
+import { useSpeech } from "@/features/voice/use-speech";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { PageHeader } from "@/components/tracker-ui";
-import { SpeechConsent } from "@/components/speech-consent";
-import { VoiceFlow, newFlow, remaining, type Engine, type Flow } from "@/components/voice-flow";
+import { SpeechConsent } from "@/features/voice/speech-consent";
+import { VoiceFlow, newFlow, remaining, type Engine, type Flow } from "@/features/voice/voice-flow";
 
 const EXAMPLES = [
   "Slept 5 hours, headache about a 6, took two paracetamol and had a coffee",
@@ -34,7 +34,7 @@ function useEngine() {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     const load = (go: number) => {
-      import("@/lib/voice/engine").then(
+      import("@/features/voice/engine").then(
         (e) => live && setEngine(e),
         () => {
           if (!live) return;

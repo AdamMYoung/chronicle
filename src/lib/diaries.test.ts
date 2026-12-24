@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drinkTotals } from "./drinks";
-import { dailySeries, findPatterns, napSummary } from "./insights";
+import { dailySeries, findPatterns, napSummary } from "./analysis";
 import { summarise, timeLabel } from "./format";
 import { TRACKERS, TRACKER_MAP } from "./trackers";
 import { makeEntry } from "@/test/entry";

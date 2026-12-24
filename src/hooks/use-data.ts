@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, isLive, setMeta, type Entry } from "@/lib/db";
+import { db, isLive, setSetting, type Entry } from "@/lib/db";
 import type { TrackerId } from "@/lib/trackers";
 import { readable, readableAll } from "@/lib/entry-shape";
+import { readableRecord, type RecordKind, type StoredRecord } from "@/lib/records";
+import { SETTINGS, type SettingKey, type SettingValue } from "@/lib/settings";
 
 /** Live list of non-deleted entries, newest first, optionally filtered. */
 export function useEntries(opts: { from?: string; to?: string; types?: TrackerId[] } = {}) {
@@ -36,30 +38,38 @@ export function useEntryCount() {
   return useLiveQuery(async () => db.entries.filter(isLive).count(), []);
 }
 
-export function useMeta<T>(key: string, fallback: T): [T, (v: T) => Promise<void>, boolean] {
+/** A setting, a way to change it, and whether it has been read yet. */
+export function useSetting<K extends SettingKey>(key: K): [SettingValue<K>, (v: SettingValue<K>) => Promise<void>, boolean] {
   const row = useLiveQuery(async () => (await db.meta.get(key)) ?? null, [key]);
-  const loaded = row !== undefined;
-  const value = (row?.value as T | undefined) ?? fallback;
-  return [value, (v: T) => setMeta(key, v), loaded];
+  const value = (row?.value as SettingValue<K> | undefined) ?? SETTINGS[key].fallback;
+  return [value, (v) => setSetting(key, v), row !== undefined];
 }
 
-/** Like useMeta, but keeps a local copy so text inputs don't lag while typing. */
-export function usePersistentState<T>(key: string, fallback: T): [T, (v: T) => void] {
-  const [stored, setStored] = useMeta<T>(key, fallback);
-  const [local, setLocal] = useState<{ v: T } | null>(null);
+/** Like useSetting, but keeps a local copy so text inputs don't lag while typing. */
+export function useSettingInput<K extends SettingKey>(key: K): [SettingValue<K>, (v: SettingValue<K>) => void] {
+  const [stored, setStored] = useSetting(key);
+  const [local, setLocal] = useState<{ v: SettingValue<K> } | null>(null);
   return [
     local ? local.v : stored,
-    (v: T) => {
+    (v) => {
       setLocal({ v });
       void setStored(v);
     },
   ];
 }
 
-/** Entries changed on this device since the last successful Google Drive sync. */
+/** Live list of one kind of record, oldest first. Undefined while loading. */
+export function useRecords<K extends RecordKind>(kind: K) {
+  return useLiveQuery(async () => {
+    const rows = await db.records.where("kind").equals(kind).toArray();
+    return rows.filter(readableRecord).sort((a, b) => a.createdAt - b.createdAt) as StoredRecord<K>[];
+  }, [kind]);
+}
+
+/** Entries and records changed on this device since the last successful Google Drive sync. */
 export function usePendingChanges() {
   return useLiveQuery(async () => {
     const last = ((await db.meta.get("driveLastSync"))?.value as number | undefined) ?? 0;
-    return db.entries.where("updatedAt").above(last).count();
+    return (await db.entries.where("updatedAt").above(last).count()) + (await db.records.where("updatedAt").above(last).count());
   }, []);
 }

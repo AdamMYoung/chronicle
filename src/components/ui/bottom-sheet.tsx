@@ -3,7 +3,7 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button } from "./button";
 
 /**
  * A panel that comes up from the bottom (or in from the right) and can be

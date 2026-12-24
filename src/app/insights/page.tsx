@@ -16,12 +16,12 @@ import {
   periodSummary,
   symptomStats,
   type OutcomeId,
-} from "@/lib/insights";
+} from "@/lib/analysis";
 import { dayLabel } from "@/lib/format";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { BristolChart, DailyLineChart, DrinksChart, HeadacheMonthChart } from "@/components/charts";
+import { BristolChart, DailyLineChart, DrinksChart, HeadacheMonthChart } from "@/features/insights/charts";
 import { dailyDrinks, formatMl } from "@/lib/drinks";
 import { RegionHeatMap } from "@/components/region-map";
 import { BODY_MAP, HEAD_MAP } from "@/lib/body-map";

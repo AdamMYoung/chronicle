@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
-import { ConditionsBrowser } from "./conditions-browser";
+import { ConditionsBrowser } from "@/features/learn/conditions-browser";
 
 export const metadata: Metadata = pageMetadata({
   title: "Conditions",

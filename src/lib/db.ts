@@ -10,8 +10,9 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { TrackerId } from "./trackers";
 import { migrateSleepNaps } from "./migrations";
-import { HISTORY_KEY } from "./history-view";
-import { clearSpeechConsent } from "./voice/consent";
+import type { StoredRecord } from "./records";
+import { dataWiped, diaryChanged } from "./changes";
+import { SETTINGS, type SettingKey, type SettingValue } from "./settings";
 
 export type FieldValue = string | number | boolean | string[] | null | undefined;
 
@@ -39,6 +40,7 @@ export interface Meta {
 class ChronicleDB extends Dexie {
   entries!: EntityTable<Entry, "id">;
   meta!: EntityTable<Meta, "key">;
+  records!: EntityTable<StoredRecord, "id">;
 
   constructor() {
     super("chronicle");
@@ -57,6 +59,8 @@ class ChronicleDB extends Dexie {
         const sleeps = await table.where("type").equals("sleep").toArray();
         for (const e of migrateSleepNaps(sleeps, await table.bulkGet(sleeps.map((x) => `nap-${x.id}`)))) await table.put(e);
       });
+    // v3: plans, usuals and milestones (see records.ts).
+    this.version(3).stores({ records: "id, kind, updatedAt" });
   }
 }
 
@@ -92,41 +96,43 @@ export async function saveEntry(
     updatedAt: now,
   };
   await db.entries.put(entry);
+  diaryChanged();
   return entry;
 }
 
 export async function deleteEntry(id: string) {
   const now = Date.now();
   await db.entries.update(id, { deletedAt: now, updatedAt: now, values: {}, note: undefined });
+  diaryChanged();
 }
 
 /** Put a deleted entry back, as it was. Newer than the deletion, so sync keeps it. */
 export async function restoreEntry(entry: Entry) {
   await db.entries.put({ ...entry, deletedAt: undefined, updatedAt: Date.now() });
+  diaryChanged();
 }
 
-export async function getMeta<T>(key: string, fallback: T): Promise<T> {
+export async function getSetting<K extends SettingKey>(key: K): Promise<SettingValue<K>> {
   const row = await db.meta.get(key);
-  return (row?.value as T) ?? fallback;
+  return (row?.value as SettingValue<K> | undefined) ?? SETTINGS[key].fallback;
 }
 
-export async function setMeta(key: string, value: unknown) {
+export async function setSetting<K extends SettingKey>(key: K, value: SettingValue<K>) {
   await db.meta.put({ key, value });
 }
 
 /** Remove everything from this device. Cloud copies are handled separately. */
 export async function wipeAllData() {
-  await db.transaction("rw", db.entries, db.meta, async () => {
-    await db.entries.clear();
-    await db.meta.clear();
+  await db.transaction("rw", db.entries, db.meta, db.records, async () => {
+    await Promise.all([db.entries.clear(), db.meta.clear(), db.records.clear()]);
   });
   // Remembered choices live outside the database, so a wipe has to clear them too.
-  clearSpeechConsent();
   try {
-    window.localStorage.removeItem(HISTORY_KEY);
+    for (const key of Object.keys(window.localStorage)) if (key.startsWith("chronicle.")) window.localStorage.removeItem(key);
   } catch {
     // Storage blocked: nothing was saved there.
   }
+  dataWiped();
 }
 
 export const isLive = (e: Entry) => !e.deletedAt;

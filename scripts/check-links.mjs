@@ -7,8 +7,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const dir = new URL("../src/lib/", import.meta.url).pathname;
-const files = readdirSync(dir).filter((f) => f.endsWith(".ts"));
+const dir = new URL("../src/", import.meta.url).pathname;
+const files = readdirSync(dir, { recursive: true }).filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f));
 const urls = new Set();
 for (const f of files) {
   const text = readFileSync(join(dir, f), "utf8");

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AlertTriangle, ArrowLeft, BookOpenCheck, ExternalLink, Lightbulb } from "lucide-react";
-import { CONDITIONS, getCondition } from "@/lib/conditions";
+import { CONDITIONS, getCondition } from "@/features/learn/conditions";
 import { TRACKER_MAP } from "@/lib/trackers";
 import { symptomLabel } from "@/lib/symptoms";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { RefLink } from "@/components/references";
 import { JsonLd, breadcrumbs } from "@/components/json-ld";
 import { pageMetadata } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-import { AddQuestions } from "./add-questions";
+import { AddQuestions } from "@/features/learn/add-questions";
 
 export const dynamicParams = false;
 

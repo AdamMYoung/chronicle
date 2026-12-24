@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
 import { EDGE, axisOf, buzz, pageTurn } from "@/lib/gestures";
-import { LogSheet } from "@/components/log-sheet";
+import { LogSheet } from "@/features/diary/log-sheet";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useEntries } from "@/hooks/use-data";
 import { useUrlParams } from "@/hooks/use-url-params";
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/fields";
-import { EntryRow } from "@/components/entry-list";
+import { EntryRow } from "@/features/diary/entry-list";
 import { DOT, PageHeader } from "@/components/tracker-ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");

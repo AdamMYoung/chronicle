@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { ArrowRight, FileText, Lightbulb, Mic, ShieldCheck, X } from "lucide-react";
-import { useEntries, useMeta } from "@/hooks/use-data";
+import { useEntries, useSetting } from "@/hooks/use-data";
 import { todayKey, shiftDay, severityOf } from "@/lib/format";
 import { getTracker } from "@/lib/trackers";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { EntryRow } from "@/components/entry-list";
+import { EntryRow } from "@/features/diary/entry-list";
 import { DOT, TrackerTile, useVisibleTrackers } from "@/components/tracker-ui";
-import { ReorderGrid } from "@/components/reorder-grid";
-import { QuickAddToday } from "@/components/quick-add-today";
+import { ReorderGrid } from "@/features/today/reorder-grid";
+import { QuickAddToday } from "@/features/today/quick-add-today";
 
 function Welcome({ onClose }: { onClose: () => void }) {
   return (
@@ -85,7 +85,7 @@ function WeekStrip() {
 }
 
 export default function TodayPage() {
-  const [welcomeDone, setWelcomeDone, loaded] = useMeta("welcomeDone", false);
+  const [welcomeDone, setWelcomeDone, loaded] = useSetting("welcomeDone");
   const { trackers, reorder } = useVisibleTrackers();
   const today = todayKey();
   const entries = useEntries({ from: today, to: today });

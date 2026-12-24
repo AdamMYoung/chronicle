@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
-import { GUIDES } from "@/lib/guides";
+import { GUIDES } from "@/features/learn/guides";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({ title: "Guides", description: "Practical guides for getting heard and getting diagnosed.", path: "/guides/" });

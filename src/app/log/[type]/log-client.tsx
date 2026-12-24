@@ -7,7 +7,7 @@ import { repeatFrom } from "@/lib/repeat";
 import { useEntry } from "@/hooks/use-data";
 import { useUrlParams } from "@/hooks/use-url-params";
 import { Button } from "@/components/ui/button";
-import { TrackerForm } from "@/components/tracker-form";
+import { TrackerForm } from "@/features/diary/tracker-form";
 import { TrackerIcon } from "@/components/tracker-ui";
 
 export function LogClient({ type }: { type: TrackerId }) {

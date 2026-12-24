@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { GUIDES, getGuide } from "@/lib/guides";
+import { GUIDES, getGuide } from "@/features/learn/guides";
 import { TRACKERS } from "@/lib/trackers";
 import { Badge } from "@/components/ui/badge";
 import { JsonLd, breadcrumbs } from "@/components/json-ld";

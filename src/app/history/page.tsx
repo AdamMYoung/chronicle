@@ -5,12 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { useEntries } from "@/hooks/use-data";
 import { TRACKERS, type TrackerId } from "@/lib/trackers";
-import { readHistoryTypes, writeHistoryTypes } from "@/lib/history-view";
+import { readHistoryTypes, writeHistoryTypes } from "@/features/diary/history-view";
 import { summarise } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/fields";
-import { EntriesByDay } from "@/components/entry-list";
+import { EntriesByDay } from "@/features/diary/entry-list";
 import { PageHeader } from "@/components/tracker-ui";
 
 const PAGE = 60;

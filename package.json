@@ -11,8 +11,8 @@
     "preview": "npx serve out",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "voice:eval": "VOICE_CASES=${VOICE_CASES:-500} vitest run --silent=false --reporter=verbose src/lib/voice/eval.test.ts",
-    "voice:snapshot": "VOICE_SNAPSHOT=1 vitest run src/lib/voice/snapshot.test.ts"
+    "voice:eval": "VOICE_CASES=${VOICE_CASES:-500} vitest run --silent=false --reporter=verbose src/features/voice/eval.test.ts",
+    "voice:snapshot": "VOICE_SNAPSHOT=1 vitest run src/features/voice/snapshot.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

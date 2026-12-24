@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Cloud, CloudOff, Download, KeyRound, Loader2, RefreshCw, ShieldCheck, Smartphone, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { useEntryCount, useMeta, usePendingChanges, usePersistentState } from "@/hooks/use-data";
-import { useDriveAccess } from "@/hooks/use-drive";
-import { changesLabel } from "@/components/drive-sync";
+import { useEntryCount, useSetting, usePendingChanges, useSettingInput } from "@/hooks/use-data";
+import { useDriveAccess } from "@/features/sync/use-drive";
+import { changesLabel } from "@/features/sync/drive-sync";
 import { moveTo } from "@/lib/gestures";
 import { wipeAllData } from "@/lib/db";
-import { createBackupFile, restoreBackupFile, shareOrDownload } from "@/lib/sync/backup-file";
-import { PassphraseRequiredError, skippedNote, type MergeResult } from "@/lib/sync/snapshot";
-import { GOOGLE_PERMISSIONS_URL, connectDrive, deleteCloudCopy, disconnectDrive, driveConfigured, preloadGis, syncNow } from "@/lib/sync/google-drive";
+import { createBackupFile, restoreBackupFile, shareOrDownload } from "@/features/sync/backup-file";
+import { PassphraseRequiredError, skippedNote, type MergeResult } from "@/features/sync/snapshot";
+import { GOOGLE_PERMISSIONS_URL, connectDrive, deleteCloudCopy, disconnectDrive, driveConfigured, preloadGis, syncNow } from "@/features/sync/google-drive";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,7 +40,7 @@ function useBusy() {
 }
 
 function Diaries() {
-  const [hidden, setHidden] = useMeta<string[]>("hiddenTrackers", []);
+  const [hidden, setHidden] = useSetting("hiddenTrackers");
   const { all, reorder } = useVisibleTrackers();
   const move = (id: string, by: number) => {
     const ids = all.map((t) => t.id as string);
@@ -82,7 +82,7 @@ function Diaries() {
 }
 
 function Passphrase() {
-  const [saved, setPass] = usePersistentState("syncPassphrase", "");
+  const [saved, setPass] = useSettingInput("syncPassphrase");
   const [show, setShow] = useState(false);
   const [draft, setDraft] = useState("");
   /** A first passphrase saves as it is typed. A new one replaces the old only on Save. */
@@ -157,8 +157,8 @@ function Passphrase() {
 }
 
 function GoogleDrive() {
-  const [connected] = useMeta("driveConnected", false);
-  const [last] = useMeta<number | null>("driveLastSync", null);
+  const [connected] = useSetting("driveConnected");
+  const [last] = useSetting("driveLastSync");
   const pending = usePendingChanges() ?? 0;
   const hasAccess = useDriveAccess();
   const { busy, run } = useBusy();
@@ -255,8 +255,8 @@ function GoogleDrive() {
 }
 
 function FileBackup() {
-  const [pass] = useMeta("syncPassphrase", "");
-  const [last] = useMeta<number | null>("lastBackupAt", null);
+  const [pass] = useSetting("syncPassphrase");
+  const [last] = useSetting("lastBackupAt");
   const [encrypt, setEncrypt] = useState(true);
   const [restorePass, setRestorePass] = useState("");
   const [pending, setPending] = useState<File | null>(null);

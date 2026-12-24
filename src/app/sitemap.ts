@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
-import { CONDITIONS } from "@/lib/conditions";
-import { GUIDES } from "@/lib/guides";
+import { CONDITIONS } from "@/features/learn/conditions";
+import { GUIDES } from "@/features/learn/guides";
 import { SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-static";

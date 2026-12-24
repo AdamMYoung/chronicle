@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Download, Printer } from "lucide-react";
-import { useEntries, usePersistentState } from "@/hooks/use-data";
+import { useEntries, useSettingInput } from "@/hooks/use-data";
 import { csvCell } from "@/lib/csv";
 import type { Entry } from "@/lib/db";
 import { TRACKERS, getTracker } from "@/lib/trackers";
@@ -17,7 +17,7 @@ import {
   napSummary,
   periodSummary,
   symptomStats,
-} from "@/lib/insights";
+} from "@/lib/analysis";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -72,8 +72,8 @@ function downloadCsv(entries: Entry[], from: string, to: string) {
 export default function ReportPage() {
   const [range, setRange] = useRange(56);
   const entries = useEntries(range);
-  const [name, setName] = usePersistentState("reportName", "");
-  const [questions, setQuestions] = usePersistentState("reportQuestions", "");
+  const [name, setName] = useSettingInput("reportName");
+  const [questions, setQuestions] = useSettingInput("reportQuestions");
   const [appendix, setAppendix] = useState(true);
 
   const r = useMemo(() => {

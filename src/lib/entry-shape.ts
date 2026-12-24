@@ -4,18 +4,16 @@
  * what is on the device is never rewritten here.
  */
 import type { Entry, FieldValue } from "./db";
+import { hasProto, isObject, isTime } from "./shape";
 import { getTracker } from "./trackers";
 
 const MAX_ENTRY = 100_000;
 const DATE = /^\d{4}-\d\d-\d\d/;
 const DAY = /^\d{4}-\d\d-\d\d$/;
 
-const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const isDate = (x: unknown): x is string => typeof x === "string" && x.length <= 40 && DATE.test(x) && !Number.isNaN(Date.parse(x));
-const isTime = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0;
 const isPrimitive = (x: unknown) => x === null || typeof x === "string" || typeof x === "boolean" || Number.isFinite(x);
 const isValue = (x: unknown) => isPrimitive(x) || (Array.isArray(x) && x.every(isPrimitive));
-const hasProto = (x: unknown): boolean => typeof x === "object" && x !== null && (Object.hasOwn(x, "__proto__") || Object.values(x).some(hasProto));
 
 function localDay(at: string) {
   const d = new Date(at);

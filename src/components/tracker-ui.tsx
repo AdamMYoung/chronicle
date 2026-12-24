@@ -4,7 +4,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { TRACKERS, type Tracker } from "@/lib/trackers";
 import { inOrder, mergeOrder } from "@/lib/gestures";
-import { useMeta } from "@/hooks/use-data";
+import { useSetting } from "@/hooks/use-data";
 
 /** Static class maps so Tailwind can see every colour class at build time. */
 export const DOT: Record<string, string> = {
@@ -32,8 +32,8 @@ export function TrackerIcon({ tracker, className }: { tracker: Tracker; classNam
 }
 
 export function useVisibleTrackers() {
-  const [hidden, , loaded] = useMeta<string[]>("hiddenTrackers", []);
-  const [order, setOrder] = useMeta<string[]>("trackerOrder", []);
+  const [hidden, , loaded] = useSetting("hiddenTrackers");
+  const [order, setOrder] = useSetting("trackerOrder");
   const all = inOrder(TRACKERS, order);
   return {
     /** Every diary in this person's order, hidden ones included. */
