@@ -7,7 +7,7 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 - **No sign-up.** Open it and start logging.
 - **Your data stays with you.** Everything is stored in your browser. Chronicle has no server or database.
 - **Back up to storage you already have.** Google Drive (a hidden app folder in your own Drive), or a backup file saved to iCloud Drive, Files, OneDrive or anywhere else. You can add a passphrase so backups are encrypted on your device first.
-- **Works on phones and computers.** It can be added to your home screen and works offline.
+- **Works on phones and computers.** It can be added to your home screen, and every page works offline after the first visit.
 
 > Chronicle is a diary and information tool. It doesn't diagnose and isn't a medical device. It is an independent project and isn't part of, or endorsed by, the NHS or NICE.
 
@@ -30,14 +30,14 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 - [Setting up Google Drive sync](#setting-up-google-drive-sync)
 - [Deploying](#deploying)
 - [How it works](#how-it-works)
-- [Project structure](#project-structure)
+- [How the code is organised](#how-the-code-is-organised)
 - [Adding a diary or condition](#adding-a-diary-or-condition)
 - [Medical content and safety](#medical-content-and-safety)
 - [Licence](#licence)
 
 ## Features
 
-**16 diaries**, each with a short note on why doctors ask for it and how long to keep it.
+**18 diaries**, each with a short note on why doctors ask for it and how long to keep it.
 
 | Diary | What it records | Based on |
 | --- | --- | --- |
@@ -57,10 +57,23 @@ GPs often ask people to keep diaries before they'll investigate further: food di
 | Mood & stress | Mood, stress, anxiety | |
 | End-of-day recap | A few taps to rate the whole day: overall, energy, mood, last night's sleep and pain. Offered on Today from 5pm | |
 | Appointments & tests | Who you saw, what was decided, tests, follow-up date | |
+| Daily life | Work, plans and other things missed, and help needed. The report turns it into plain sentences | |
+| Test results | The number, its unit and the lab's own range, copied from a letter or the NHS App | |
+
+**A short start.** Three steps ask what someone wants help with, suggest a few diaries (any others, and symptoms of their own, can be added), and offer a diary plan and a reminder. It can be skipped, and run again from Settings.
+
+**Today keeps to what matters now.** One prompt at a time (an appointment tomorrow, "What did they say?", last night's sleep, a recap from 5pm, missed days, a backup), any running timer, any diary plan, and the six diaries used most at this time of day. The rest are behind "All diaries". Which prompt comes first is decided in `src/features/today/choose.ts`.
+
+**Quicker logging**
+
+- **Same as yesterday**: yesterday's entries as a list. Untick what was different and add the rest
+- **Usuals**: a name for things you have together ("Morning tablets"), logged with one tap
+- **Timers**: start one when a headache or nap begins. "It's over" opens the form with the length filled in
+- **Catch up**: rate each missed day with one tap, or say you don't remember. Anything logged on a later day is marked "added later", in the report too
 
 **Short forms.** Every form asks for the one or two things that matter, with the rest under "More details (optional)". The time defaults to now (tap "Change time" to set it), and notes are one tap away. Fields you've filled in before open automatically when you edit an entry.
 
-**Quick logging.** Water, coffee and tea are one tap on the Today page, with today's totals. Medicines and other drinks you've logged before can be logged again in one tap too, with an Undo. Other diaries offer "start from a recent entry" to fill in the form with what you usually log (meals, headache pattern, sleep times), and every form has time shortcuts (now, 30 minutes ago, yesterday).
+**Quick logging.** Water, coffee and tea are one tap on the Today page, with today's total. Medicines and other drinks you've logged before can be logged again in one tap too, with an Undo. Other diaries offer "start from a recent entry" to fill in the form with what you usually log (meals, headache pattern, sleep times), and every form has time shortcuts (now, 30 minutes ago, yesterday).
 
 **Say or type what to log.** The *Say or type what to log* page (linked from Today and Log) takes everything in one go, in any order: "slept 5 hours woke up with a headache about a 6 took two paracetamol had a coffee and some toast". It then opens as a series of pop-ups, one thing at a time:
 
@@ -90,13 +103,23 @@ The sums are in `src/lib/gestures.ts`. Swipes that start at the very edge of the
 
 **Body map and head map.** Tap where it hurts on a front and back body, or on a face and the back of the head. Left and right are recorded, so one-sided headaches and pain patterns show clearly. Insights and the GP report turn them into heat maps.
 
+**Diary plans.** An 8-week headache diary, a 3-day bladder diary, a 2-cycle period diary, a 4-week food and tummy diary, 6 weeks of eating gluten before a coeliac test, and a 2-week sleep diary. Each says how far you've got, lets you say "No headache today", and ends with a report for exactly those dates. They are data in `src/features/plans/programs.ts`.
+
+**For my doctor**
+
+- **Appointments**: what's next, what you want to ask, and a big, short version to read from in the room, with space for what was said. Follow-up dates are brought up until something is booked
+- **GP report**: the first page is always one side of A4: your questions, effect on daily life, main symptoms, one line for each diary, medicines and results. The detailed breakdown and every entry follow it in the same PDF. Either can be left out, and there's a CSV
+- **My story so far**: a timeline of what the diary knows (first logged symptoms, medicines, appointments, results) and anything you add, even if you only know the year
+- **Test results**: each test over time against the lab's range, with no interpretation
+
 **Ways to see your data**
 
-- **Today**: quick-log buttons, today's entries and the last 7 days
-- **History**: searchable, filterable list of everything. The diaries you picked are remembered on this device (never in the address, so they can't end up in a log), so a reload or coming back later shows the same tab. The search text isn't kept. "Delete all data" clears it
-- **Calendar**: month view shaded by how bad each day was
-- **Insights**: daily charts, most frequent symptoms, pain and headache heat maps, Bristol stool chart, cycle lengths, headache and painkiller days per month, and a simple "what tends to come before a bad day" comparison
-- **GP report**: choose a date range, add what you want from the appointment, then print, save as PDF or download a CSV
+- **History**: a searchable, filterable list of everything, or a month shaded by how bad each day was. The diaries you picked are remembered on this device (never in the address). The search text isn't kept
+- **Insights**: charts, a simple "what tends to come before a bad day" comparison, and **before and after**: the same number of days either side of a date, such as starting a medicine. It says what changed, never why
+
+**Not losing it.** The browser is asked once, after the first save, to keep the diary when space runs low, and Settings says what it answered. Someone with ten or more entries and no backup is reminded now and then.
+
+**Reminders** are a calendar file made on the device, so nothing is sent anywhere. The wording is neutral ("Check in"), because calendars show on lock screens.
 
 **Information**
 
@@ -167,7 +190,7 @@ The live site is **https://chronicle.adammyoung.com**, hosted on [Vercel](https:
 - Vercel runs `npm run build` and serves the static site that Next.js exports to `out/`.
 - `chronicle.adammyoung.com` is a custom domain on the project. DNS for `adammyoung.com` is managed in Cloudflare, with a `CNAME` record for `chronicle` pointing at Vercel. The record is **DNS only** (not proxied through Cloudflare), as Vercel recommends, so Vercel can issue and renew the HTTPS certificate.
 - `vercel.json` sets security headers: HSTS, a content security policy that only allows Google sign-in as an outside script, no framing and no referrer.
-- After the build, `scripts/csp.mjs` (`postbuild`) adds a second policy to each page that lists a hash for every inline script, so no other inline script runs. Build with `npm run build`, not `next build`, or the pages go out without it.
+- After the build, `scripts/csp.mjs` (`postbuild`) adds a second policy to each page that lists a hash for every inline script, so no other inline script runs, and `scripts/precache.mjs` lists what to save for offline. Build with `npm run build`, not `next build`, or the site goes out without either.
 
 ### Environment variables
 
@@ -191,43 +214,52 @@ No secrets are needed.
 - **Sync.** Google Drive sync uses Google Identity Services for a short-lived token, then calls the Drive API straight from the browser. Merging keeps the most recently changed version of each entry, so nothing is duplicated. If Drive holds more than one copy, they are merged into one.
 - **Imports.** Each entry from a backup or Drive is checked before it is stored (`src/lib/entry-shape.ts`). Ones that can't be read are skipped and counted, and stay in the Drive copy.
 - **Addresses.** The day or entry being shown goes after the `#` (`src/lib/url-params.ts`), never in a `?query`, so the host doesn't receive it. Keep new ones the same way.
-- **Offline.** A small service worker caches the app's pages and files. It never sees diary data, which isn't sent over the network.
-- **Search engines.** Condition and guide pages have their own titles, descriptions, canonical addresses, Open Graph and Twitter tags and JSON-LD (`MedicalWebPage`, `Article`, breadcrumbs). `sitemap.xml` and `robots.txt` are generated at build time. Screens that show your own diary (log, history, calendar, insights, report, settings) are marked `noindex`.
+- **Offline.** After each build, `scripts/precache.mjs` gives the service worker (`public/sw.js`) a list of every page and file. The diary itself is saved on the first visit, and the guides and conditions in the background. With no signal, or one slower than 4 seconds, saved copies are used. It never sees diary data, which isn't sent over the network.
+- **Search engines.** Condition and guide pages have their own titles, descriptions, canonical addresses, Open Graph and Twitter tags and JSON-LD (`MedicalWebPage`, `Article`, breadcrumbs). `sitemap.xml` and `robots.txt` are generated at build time. Screens that show your own diary (log, history, insights, report, appointments, story and so on) are marked `noindex`.
 - **Data upgrades.** When the stored shape changes, a Dexie version upgrade rewrites existing entries without losing anything (see `src/lib/migrations.ts`). Backups and Drive copies from older versions are upgraded the same way when they're merged.
 - **Insights** are simple counts, averages and comparisons, worked out on the device.
 
 Built with [Next.js](https://nextjs.org), [React](https://react.dev), [Tailwind CSS](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on [Base UI](https://base-ui.com), [Dexie](https://dexie.org), [Recharts](https://recharts.org), [Lucide](https://lucide.dev) icons and [Sonner](https://sonner.emilkowal.ski).
 
-## Project structure
+## How the code is organised
 
 ```
 src/
-  app/                 pages: today, log, history, calendar, insights, report,
-                       conditions, guides, settings, privacy
-  components/          app shell, form fields, body/head map, charts, shadcn/ui
-  hooks/               data hooks over IndexedDB
-  lib/
-    trackers.ts        every diary, defined as data
-    body-map.ts        body and head map regions
-    symptoms.ts        shared symptom list
-    conditions.ts      condition pages and their NHS/NICE links
-    guides.ts          guide content and sources
-    insights.ts        on-device analysis
-    migrations.ts      upgrades for older stored entries (tested)
-    history-view.ts    remembers the History filter
-    voice/             voice logging: listen.ts (keeps the microphone going), tidy.ts (spelling,
-                       text speak, changes of mind), segment.ts (splits run-on speech, drops what
-                       didn't happen), parse.ts (extractors, follow-up questions), times.ts
-                       (chrono-node), nlp.ts (compromise setup), fuzzy.ts (fuse.js), numbers.ts,
-                       lexicon.ts (word lists as data), engine.ts (the lazy-loaded entry point).
-                       cases*.ts and generate.ts (test sentences), eval.ts and __snapshots__/
-    seo.ts, site.ts    page metadata helpers and the site address
-    db.ts              IndexedDB schema
-    sync/              backup files, encryption, Google Drive
-public/                icons, web app manifest, service worker
-scripts/check-links.mjs
-docs/screenshots/
+  app/          routes only: each page.tsx sets its title and shows a view from a feature
+    _shell/     what's around every page: menu, tabs, providers
+  features/     one folder for each thing the app does
+    today/ diary/ setup/ plans/ appointments/ report/ story/ results/
+    usuals/ catch-up/ timer/ reminders/ safety/ insights/ learn/
+    settings/ sync/ voice/
+  components/   shared pieces of interface that know nothing about a feature
+  hooks/        reading and writing the device's data from React
+  lib/          the core, with no React in it: storage, diaries as data, analysis
+scripts/        what runs after a build, and the link check
 ```
+
+**Which way things can import.** `lib` ← `hooks` and `components` ← `features` ← `app`. Nothing imports against the arrow, and ESLint fails if it does (`eslint.config.mjs`). Features may use each other.
+
+**Inside a feature**, the thinking is in plain `.ts` files with tests beside them (`plans/progress.ts`, `today/choose.ts`, `catch-up/days.ts`), and the `.tsx` files only show it.
+
+**The core**
+
+| File | What it's for |
+| --- | --- |
+| `lib/trackers.ts` | Every diary, defined as data |
+| `lib/db.ts` | Entries: the IndexedDB tables, saving, deleting, restoring |
+| `lib/records.ts` | Other things people make: plans, usuals, milestones |
+| `lib/settings.ts` | Every setting, its default, and whether it goes into backups |
+| `lib/changes.ts` | "The diary changed", for whoever needs to know (sync, storage) |
+| `lib/analysis/` | Counts, averages and comparisons, one file per subject |
+| `lib/migrations.ts` | Upgrades for older stored entries |
+
+**Adding a feature**
+
+1. Make `src/features/<name>/` with its logic in a `.ts` file and a test.
+2. To store something new, add a kind to `RecordData` in `lib/records.ts`, or a line to `SETTINGS` in `lib/settings.ts`. Backups, sync and "Delete all data" include it with no further work.
+3. Read it with `useRecords("kind")` or `useSetting("name")`. Shared pieces to build with: `PromptCard`, `Disclosure`, `CheckRow`, `LinkRow`, `ViewTabs`, `BottomSheet`.
+4. Add the route in `src/app/`, with `...PRIVATE_PAGE` if it shows someone's own data, and a line in `app/_shell/nav.ts` if it belongs in the menu.
+5. To have it speak up on Today, add a kind to `Prompt` in `today/choose.ts` and how it looks in `today/prompts.tsx`.
 
 ## Adding a diary or condition
 
@@ -235,7 +267,7 @@ docs/screenshots/
 
 **A new condition:** add an entry to `CONDITIONS` in `src/features/learn/conditions.ts`. Every condition needs at least one NHS link. Write the summary in your own words, keep it short and plain, and only include facts the linked pages support. Then run `npm run check:links`.
 
-**Fields can be optional detail.** Add `more: true` to a field to put it under "More details". A diary can also set `allDay` (`"optional"` adds an All day switch, `"always"` means the entry is for a day, not a time).
+**Fields can be optional detail.** Add `more: true` to a field to put it under "More details". A diary can also set `allDay` (`"optional"` adds an All day switch, `"always"` means the entry is for a day, not a time), and `timer` to offer a start/stop timer that fills in a length.
 
 **Teaching the voice logger a word:** add it to `src/features/voice/lexicon.ts`. Medicines, drinks, foods and symptoms are plain word lists there (plurals are made for you); compromise tags them and fuse.js uses the same lists for mangled spellings. A diary whose words are regular expressions (body parts, sleep, pain, mood) still has them in its extractor in `parse.ts`.
 

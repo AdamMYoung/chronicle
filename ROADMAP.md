@@ -36,41 +36,39 @@ This plan comes from research into what UK doctors ask people with chronic illne
 - Touch gestures: swipe, hold and drag on entries, diaries, the calendar and scales, with a button for each and Undo
 - One-tap logging for medicines and drinks, "start from a recent entry" on other diaries, and time shortcuts
 
+- 18 diaries: daily life (what was missed, help needed) and test results with the lab's own range
+- Three-step setup, and a Today page that shows one prompt at a time and the diaries used most
+- Same as yesterday, usuals, start/stop timers and catching up on missed days
+- Guided diary plans with progress and a report at the end, including getting ready for a coeliac test
+- Appointments: questions, a big-text version for the room, writing up what was said, follow-ups
+- A GP report whose first page is one side of A4, with the detail after it
+- My story so far, test result charts, and before-and-after comparisons
+- Calendar reminders made on the device, a request to keep storage, and a backup reminder
+- Every page works offline after the first visit
+- Code split into features over a shared core, with the layers checked by ESLint
+
 ## Next
 
-### 1. Guided diary programmes
-Turn "keep a diary" into a plan with a start, an end and a finish line.
-- "8-week headache diary", "3-day bladder diary", "2-cycle period diary", "4-week food & symptom diary"
-- Progress bar ("Day 23 of 56"), gentle nudges for missing days, and a report that unlocks when it's done
-- "Getting ready for a coeliac test": tracks 6 weeks of eating gluten
-
-### 2. Reminders without a server
-- Download a recurring reminder (`.ics`) into the calendar people already use
-- In-app "you haven't logged today" banner
-- Later: local notifications where browsers support them
-
-### 3. Photos
+### 1. Photos
 - Attach photos to entries (rashes, swelling, colour changes in fingers, bruising), kept on the device in IndexedDB and included in encrypted backups
 - Lupus, Raynaud's, EDS and skin conditions all depend on things that come and go before an appointment
 
-### 4. More than one person
+### 2. More than one person
 - Profiles on one device, so a partner or parent can keep a diary for someone else
 - A separate passphrase for each profile
 
-### 5. iCloud sync (native)
+### 3. iCloud sync (native)
 - CloudKit JS using the user's **private** iCloud database (we can't read it)
 - Needs an Apple Developer account and a CloudKit container. The `sync/` code is set up for a second provider.
 - Until then, backup files saved to iCloud Drive already work on iPhone, iPad and Mac
 
-### 6. Low-energy mode
+### 4. Low-energy mode
 - "Bad day / OK day / good day" one-tap logging
 - Bigger text, option to hide charts (forms already start short: see "More details")
 - Voice notes (recorded and kept on the device, not sent away for transcription)
 
 ## Later
 
-- **My story so far**: an automatic timeline from first symptom, through every appointment, test and referral, for seeing a new specialist
-- **Test results**: record results people can see in the NHS App (for example ferritin, TSH, calprotectin) and chart them over time, with no interpretation
 - **Import from wearables**: Apple Health / Google Fit export files for heart rate and sleep (useful for PoTS and ME/CFS), read on the device
 - **Weather overlay** (opt in): barometric pressure and temperature next to headaches and joint pain
 - **More conditions** where good UK sources exist (for example PMDD, bile acid malabsorption, hypermobile EDS in more detail)
