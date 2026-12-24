@@ -14,6 +14,8 @@ import {
   BatteryMedium,
   Brain,
   CalendarHeart,
+  DoorClosed,
+  FlaskConical,
   Droplets,
   HeartPulse,
   Moon,
@@ -65,7 +67,7 @@ export type Field =
     })
   | (BaseField & { type: "time" })
   | (BaseField & { type: "date" })
-  | (BaseField & { type: "text"; placeholder?: string })
+  | (BaseField & { type: "text"; placeholder?: string; /** Tap to fill in. Anything else can still be typed. */ suggestions?: string[] })
   | (BaseField & { type: "textarea"; placeholder?: string })
   | (BaseField & { type: "boolean" });
 
@@ -87,7 +89,9 @@ export type TrackerId =
   | "standing"
   | "mood"
   | "appointment"
-  | "recap";
+  | "recap"
+  | "daily-life"
+  | "result";
 
 export interface Tracker {
   id: TrackerId;
@@ -117,8 +121,13 @@ export interface Tracker {
    * logged many times, like medicines or drinks); otherwise it fills in the form.
    */
   repeat?: { fields: string[]; label: string[]; oneTap?: boolean; onlyWhen?: { field: string; in: string[] } };
+  /** Offers a start/stop timer, which fills in this number field when it stops. */
+  timer?: { field: string; unit: "hours" | "minutes" };
   references: Reference[];
 }
+
+/** About someone's care rather than how a day was. Not suggested as things to log daily. */
+export const CARE_TRACKERS: TrackerId[] = ["appointment", "result"];
 
 const yesNo: Option[] = [
   { value: "no", label: "No" },
@@ -411,7 +420,7 @@ export const TRACKERS: Tracker[] = [
     color: "chart-4",
     fields: [
       { id: "severity", label: "How painful?", type: "scale", lowLabel: "Mild", highLabel: "Unbearable", required: true },
-      { id: "durationHours", label: "How long did it last?", type: "number", unit: "hours", min: 0, max: 168, step: 0.5, presets: [0.5, 1, 2, 4, 8, 24, 48, 72] },
+      { id: "durationHours", label: "How long did it last?", type: "number", unit: "hours", min: 0, max: 168, step: 0.25, presets: [0.5, 1, 2, 4, 8, 24, 48, 72] },
       { id: "location", label: "Where was it?", type: "headmap", help: "Tap each part of your head that hurt. Use the Back view for the back of your head and neck." },
       {
         id: "feel",
@@ -492,6 +501,7 @@ export const TRACKERS: Tracker[] = [
     ],
     summary: ["severity", "location", "durationHours", "medClass"],
     repeat: { fields: ["location", "feel", "with", "medClass", "medName", "triggers"], label: ["location", "medName"] },
+    timer: { field: "durationHours", unit: "hours" },
     severityField: "severity",
     references: [
       { label: "NICE CG150: Headaches in over 12s", url: "https://www.nice.org.uk/guidance/cg150", source: "NICE" },
@@ -634,7 +644,7 @@ export const TRACKERS: Tracker[] = [
     icon: BedDouble,
     color: "chart-4",
     fields: [
-      { id: "minutes", label: "How long was the nap?", type: "number", unit: "mins", min: 1, max: 600, step: 5, presets: [10, 20, 30, 45, 60, 90, 120], required: true },
+      { id: "minutes", label: "How long was the nap?", type: "number", unit: "mins", min: 1, max: 600, step: 1, presets: [10, 20, 30, 45, 60, 90, 120], required: true },
       {
         id: "refreshed",
         label: "Did it help?",
@@ -647,6 +657,7 @@ export const TRACKERS: Tracker[] = [
         ],
       },
     ],
+    timer: { field: "minutes", unit: "minutes" },
     summary: ["minutes", "refreshed"],
     repeat: { fields: ["minutes"], label: ["minutes"], oneTap: true },
     references: [{ label: "NHS: insomnia", url: "https://www.nhs.uk/conditions/insomnia/", source: "NHS" }],
@@ -964,6 +975,80 @@ export const TRACKERS: Tracker[] = [
     ],
     summary: ["overall", "energy", "mood", "pain"],
     references: [],
+  },
+  {
+    id: "daily-life",
+    name: "Daily life",
+    short: "Daily life",
+    description: "What you couldn't do, had to cancel, or needed help with.",
+    why: "\"Off work four days and needed help to wash\" tells a doctor more than a pain score. How symptoms affect your days is a big part of deciding what happens next, and it's easy to forget once a bad week has passed.",
+    icon: DoorClosed,
+    color: "chart-2",
+    allDay: "always",
+    fields: [
+      {
+        id: "missed",
+        label: "What did you miss or cut short?",
+        type: "multi",
+        required: true,
+        allowCustom: true,
+        options: [
+          { value: "work", label: "Work or study" },
+          { value: "plans", label: "Plans with people" },
+          { value: "housework", label: "Housework or cooking" },
+          { value: "caring", label: "Looking after others" },
+          { value: "exercise", label: "Exercise" },
+          { value: "errands", label: "Shopping or errands" },
+          { value: "washing", label: "Washing or dressing" },
+          { value: "leaving-home", label: "Leaving the house" },
+        ],
+      },
+      { id: "hours", label: "Hours of work or study missed", type: "number", unit: "hours", min: 0, max: 24, step: 0.5, presets: [1, 2, 4, 8], showIf: { field: "missed", in: ["work"] } },
+      {
+        id: "help",
+        label: "Did you need help with anything?",
+        type: "multi",
+        options: [
+          { value: "washing", label: "Washing or dressing" },
+          { value: "food", label: "Making food or eating" },
+          { value: "moving", label: "Moving around at home" },
+          { value: "travel", label: "Getting somewhere" },
+          { value: "medicines", label: "Taking medicines" },
+          { value: "caring", label: "Looking after others" },
+        ],
+      },
+      { id: "words", label: "In your own words", type: "textarea", placeholder: "e.g. missed my sister's birthday, spent the day in bed", more: true },
+    ],
+    summary: ["missed", "hours", "help"],
+    references: [],
+  },
+  {
+    id: "result",
+    name: "Test results",
+    short: "Test result",
+    description: "Numbers from blood and other tests, with the lab's own range, so you can see them over time.",
+    why: "Results often come from different places and years apart. Keeping them together with the range printed next to them makes it easy to ask about a change. What they mean for you is a question for your doctor.",
+    icon: FlaskConical,
+    color: "chart-3",
+    allDay: "always",
+    fields: [
+      {
+        id: "name",
+        label: "Which test?",
+        type: "text",
+        required: true,
+        placeholder: "e.g. ferritin",
+        suggestions: ["Ferritin", "Haemoglobin", "Vitamin B12", "Vitamin D", "TSH", "CRP", "HbA1c", "Calprotectin"],
+      },
+      { id: "value", label: "Result", type: "number", min: 0, step: 0.001 },
+      { id: "unit", label: "Unit", type: "text", placeholder: "e.g. ug/L, as printed" },
+      { id: "low", label: "Lab's range: from", help: "The range printed next to your result. Labs differ, so copy yours.", type: "number", min: 0, step: 0.001 },
+      { id: "high", label: "Lab's range: to", type: "number", min: 0, step: 0.001 },
+      { id: "words", label: "Result in words", type: "text", placeholder: "e.g. negative, no further action", more: true },
+    ],
+    summary: ["name", "value", "unit", "words"],
+    repeat: { fields: ["name", "unit", "low", "high"], label: ["name"] },
+    references: [{ label: "NHS: access your NHS account and records", url: "https://www.nhs.uk/nhs-app/account/", source: "NHS" }],
   },
 ];
 

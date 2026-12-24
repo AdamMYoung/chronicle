@@ -16,3 +16,5 @@ export * from "./patterns";
 export * from "./period";
 export * from "./stats";
 export * from "./symptoms";
+export * from "./compare";
+export * from "./daily-life";

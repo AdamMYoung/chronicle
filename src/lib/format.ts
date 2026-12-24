@@ -1,5 +1,5 @@
 import type { Entry, FieldValue } from "./db";
-import { BRISTOL, fieldOptionLabel, getTracker, type Field } from "./trackers";
+import { BRISTOL, CARE_TRACKERS, fieldOptionLabel, getTracker, type Field } from "./trackers";
 import { symptomLabel } from "./symptoms";
 import { BODY_MAP, HEAD_MAP, regionLabel } from "./body-map";
 
@@ -56,6 +56,8 @@ const SHORT: Record<string, string> = {
   "standing.lying": "Lying",
   "standing.stand10": "Standing 10 min",
   "medication.takenFor": "For",
+  "daily-life.missed": "Missed",
+  "daily-life.help": "Needed help with",
   "medication.effect": "Helped",
 };
 
@@ -123,6 +125,34 @@ export function shiftDay(day: string, delta: number) {
   const d = new Date(`${day}T12:00:00`);
   d.setDate(d.getDate() + delta);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Whole days from one day to another. Negative if `to` is earlier. */
+export function dayGap(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+}
+
+/** "today", "tomorrow", "in 5 days", "3 days ago". */
+export function relativeDay(day: string, today = todayKey()) {
+  const n = dayGap(today, day);
+  if (n === 0) return "today";
+  if (n === 1) return "tomorrow";
+  if (n === -1) return "yesterday";
+  return n > 0 ? `in ${n} days` : `${-n} days ago`;
+}
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Written down on a later day than it describes. Something from late last night
+ * logged before 4am still counts as the same day. Appointments and results are
+ * often added long after, which says nothing about memory.
+ */
+export function addedLater(e: Entry) {
+  if (!e.createdAt || CARE_TRACKERS.includes(e.type)) return false;
+  const written = new Date(e.createdAt - 4 * 3_600_000);
+  const day = `${written.getFullYear()}-${String(written.getMonth() + 1).padStart(2, "0")}-${String(written.getDate()).padStart(2, "0")}`;
+  return day > e.day;
 }
 
 /** yyyy-MM-ddTHH:mm in local time, for <input type="datetime-local">. */
