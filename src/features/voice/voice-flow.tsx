@@ -284,11 +284,11 @@ function Ask({ draft, question, onWords, onValue, onPass }: { draft: Draft; ques
   );
 }
 
-/** Where each filled-in dose comes from (lib/voice/doses.ts). */
+/** Where each filled-in dose comes from (doses.ts). */
 const NHS_DOSES: Record<string, string> = {
-  Paracetamol: "https://www.nhs.uk/medicines/paracetamol-for-adults/how-and-when-to-take-paracetamol-for-adults/",
-  Ibuprofen: "https://www.nhs.uk/medicines/ibuprofen-for-adults/how-and-when-to-take-ibuprofen/",
-  Cetirizine: "https://www.nhs.uk/medicines/cetirizine/how-and-when-to-take-cetirizine/",
+  Paracetamol: "https://www.nhs.uk/medicines/paracetamol-for-adults/",
+  Ibuprofen: "https://www.nhs.uk/medicines/ibuprofen-for-adults/",
+  Cetirizine: "https://www.nhs.uk/medicines/cetirizine/",
   Loratadine: "https://www.nhs.uk/medicines/loratadine/how-and-when-to-take-loratadine/",
 };
 

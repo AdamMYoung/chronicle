@@ -2,7 +2,8 @@
 /**
  * Checks that every external link in the content files still works.
  * Run with `npm run check:links`. NHS and NICE links must return 200;
- * other sites that block automated requests (403/429) only produce a warning.
+ * other sites that block automated requests (403/429, or 202 for a bot check)
+ * only produce a warning.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -31,7 +32,7 @@ await Promise.all(
       if (res.status >= 300 && res.status < 400) {
         console.log(`${official ? "REDIRECT" : "WARN    "} ${res.status} ${url} -> ${res.headers.get("location")}`);
         if (official) failed++;
-      } else if ((!official || url.startsWith("https://111.nhs.uk")) && (res.status === 403 || res.status === 429)) {
+      } else if ((!official || url.startsWith("https://111.nhs.uk")) && [202, 403, 429].includes(res.status)) {
         console.log(`WARN     ${res.status} ${url} (site blocks automated checks)`);
       } else {
         console.log(`FAIL     ${res.status} ${url}`);
