@@ -142,6 +142,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               GitHub
             </a>
           </div>
+          <p className="mt-2">
+            Made with{" "}
+            <span role="img" aria-label="love">
+              ❤️
+            </span>{" "}
+            by{" "}
+            <a href="https://adammyoung.com" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
+              Adam Young
+            </a>
+          </p>
         </footer>
 
         {/* Mobile bottom tabs */}
