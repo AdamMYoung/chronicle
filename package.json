@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "node scripts/csp.mjs",
+    "postbuild": "node scripts/csp.mjs && node scripts/precache.mjs",
     "lint": "eslint",
     "check:links": "node scripts/check-links.mjs",
     "preview": "npx serve out",
