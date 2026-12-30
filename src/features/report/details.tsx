@@ -3,23 +3,11 @@
 import { useMemo } from "react";
 import type { Entry } from "@/lib/db";
 import { dayLabel, entryRows } from "@/lib/format";
-import {
-  averageOf,
-  bristolDistribution,
-  dailyLifeSentences,
-  headacheByMonth,
-  headacheSides,
-  impactStats,
-  locationCounts,
-  medicationSummary,
-  napSummary,
-  periodSummary,
-  symptomStats,
-} from "@/lib/analysis";
 import { RegionHeatMap } from "@/components/region-map";
-import { dailyDrinks, formatMl } from "@/lib/drinks";
+import { formatMl } from "@/lib/drinks";
 import { BODY_MAP, HEAD_MAP } from "@/lib/body-map";
-import { rangeLabel, resultSeries, resultText } from "@/features/results/series";
+import { rangeLabel, resultText } from "@/features/results/series";
+import { SYMPTOM_SOURCES, reportDetails } from "./detail-data";
 
 export function H2({ children }: { children: React.ReactNode }) {
   return <h2 className="mt-8 mb-2 break-after-avoid border-b pb-1 text-lg font-semibold">{children}</h2>;
@@ -36,30 +24,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 
 /** The detail behind the front page, a section for each diary that was kept. */
 export function ReportDetails({ entries: list, range }: { entries: Entry[]; range: { from: string; to: string } }) {
-  const r = useMemo(() => {
-    return {
-      days: new Set(list.map((e) => e.day)).size,
-      life: dailyLifeSentences(list),
-      results: resultSeries(list),
-      impact: impactStats(list),
-      symptoms: symptomStats(list),
-      headache: headacheByMonth(list),
-      painAt: locationCounts(list, "pain"),
-      headAt: locationCounts(list, "headache"),
-      sides: headacheSides(list),
-      drinks: dailyDrinks(list, range.from, range.to),
-      bowel: bristolDistribution(list),
-      period: periodSummary(list),
-      meds: medicationSummary(list),
-      appts: list.filter((e) => e.type === "appointment").reverse(),
-      sleep: averageOf(list, "sleep", "hours"),
-      naps: napSummary(list),
-      recapDays: list.filter((e) => e.type === "recap").length,
-      recapOverall: averageOf(list, "recap", "overall"),
-      energy: averageOf(list, "energy", "energy"),
-      crashes: list.filter((e) => e.type === "energy" && ["moderate", "severe"].includes(String(e.values.crash))).length,
-    };
-  }, [list, range.from, range.to]);
+  const r = useMemo(() => reportDetails(list, range.from, range.to), [list, range.from, range.to]);
   return (
     <>
           {r.impact.recordedDays > 0 && (
@@ -104,12 +69,13 @@ export function ReportDetails({ entries: list, range }: { entries: Entry[]; rang
                       <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">
                         {s.days} of {r.days}
                       </td>
-                      <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{s.avg ?? "–"}/10</td>
-                      <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{s.max ?? "–"}/10</td>
+                      <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{s.avg !== undefined ? `${s.avg}/10` : "–"}</td>
+                      <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{s.max !== undefined ? `${s.max}/10` : "–"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table></div>
+              <p className="mt-1 text-xs text-muted-foreground">{SYMPTOM_SOURCES}</p>
             </>
           )}
 
@@ -215,7 +181,7 @@ export function ReportDetails({ entries: list, range }: { entries: Entry[]; rang
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {r.sleep !== undefined && <Stat label="Average sleep" value={`${r.sleep} h`} />}
                 {r.energy !== undefined && <Stat label="Average energy" value={`${r.energy}/10`} />}
-                {r.energy !== undefined && <Stat label="Moderate/severe crashes" value={r.crashes} />}
+                {r.energy !== undefined && <Stat label="Days with a moderate/severe crash" value={r.crashes} />}
               </div>
             </>
           )}

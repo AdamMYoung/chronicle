@@ -1,4 +1,4 @@
-import { changeDates } from "@/lib/analysis";
+import { changeDates, symptomsIn } from "@/lib/analysis";
 import type { Entry } from "@/lib/db";
 import type { StoredRecord } from "@/lib/records";
 import { symptomLabel } from "@/lib/symptoms";
@@ -28,7 +28,7 @@ export function buildStory({ entries, milestones, plans, today }: { entries: Ent
   const out: StoryEvent[] = milestones.map((m) => ({ id: m.id, when: m.data.when, kind: "milestone", title: m.data.title, detail: m.data.detail, record: m }));
 
   const symptomDays = new Map<string, Set<string>>();
-  for (const e of past) if (e.type === "symptom" && Array.isArray(e.values.symptoms)) for (const s of e.values.symptoms) symptomDays.set(s, (symptomDays.get(s) ?? new Set()).add(e.day));
+  for (const e of past) for (const { id } of symptomsIn(e)) symptomDays.set(id, (symptomDays.get(id) ?? new Set()).add(e.day));
   for (const [s, days] of symptomDays) {
     if (days.size < MIN_DAYS) continue;
     out.push({ id: `symptom-${s}`, when: [...days].sort()[0], kind: "symptom", title: `First logged: ${symptomLabel(s)}`, detail: `Logged on ${days.size} days since` });

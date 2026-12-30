@@ -14,6 +14,7 @@ export * from "./medication";
 export * from "./painkillers";
 export * from "./patterns";
 export * from "./period";
+export * from "./ratings";
 export * from "./stats";
 export * from "./symptoms";
 export * from "./compare";

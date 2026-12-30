@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Download, Printer, SlidersHorizontal } from "lucide-react";
+import { Download, FileDown, LoaderCircle, Printer, SlidersHorizontal } from "lucide-react";
+import { toast } from "sonner";
 import { useEntries, useSettingInput } from "@/hooks/use-data";
 import { useUrlParams } from "@/hooks/use-url-params";
+import { saveFile } from "@/lib/download";
 import { todayKey } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +32,7 @@ export function ReportView() {
   const { raw } = useQuestions();
   const [details, setDetails] = useState(true);
   const [diary, setDiary] = useState(true);
+  const [making, setMaking] = useState(false);
 
   // A diary plan links here with its own dates.
   const [from, to] = [params?.get("from"), params?.get("to")];
@@ -42,13 +45,30 @@ export function ReportView() {
   const summary = useMemo(() => (list ? summariseForDoctor(list, raw) : null), [list, raw]);
   if (!list || !summary) return null;
 
+  const downloadPdf = async () => {
+    setMaking(true);
+    try {
+      const { reportPdf } = await import("./pdf");
+      const { file, missingLetters } = await reportPdf({ entries: list, summary, name, range, details, diary });
+      await saveFile(file);
+      if (missingLetters) toast.warning("Some letters couldn't be shown in the PDF, and have a question mark instead. Print keeps them.", { duration: 10_000 });
+    } catch {
+      toast.error("The PDF couldn't be made. Try Print instead.");
+    } finally {
+      setMaking(false);
+    }
+  };
+
   return (
     <>
       <div className="no-print">
         <PageHeader title="GP report" description="The first page is a summary your doctor can read in a minute or two. The detail follows it.">
-          <div className="flex gap-2">
-            <Button className="h-11 px-4 text-base" onClick={() => window.print()} disabled={!list.length}>
-              <Printer /> Print or save as PDF
+          <div className="flex flex-wrap gap-2">
+            <Button className="h-11 px-4 text-base" onClick={() => void downloadPdf()} disabled={!list.length || making}>
+              {making ? <LoaderCircle className="animate-spin" /> : <FileDown />} {making ? "Making your PDF" : "Download PDF"}
+            </Button>
+            <Button variant="outline" className="h-11 px-4 text-base" onClick={() => window.print()} disabled={!list.length}>
+              <Printer /> Print
             </Button>
           </div>
         </PageHeader>
@@ -93,7 +113,7 @@ export function ReportView() {
           )}
           {diary && (
             <>
-              <p className="no-print mt-8 rounded-xl bg-muted p-4 text-sm">All {list.length} diary entries are added after this when you print or save as PDF. On screen, they&apos;re in History.</p>
+              <p className="no-print mt-8 rounded-xl bg-muted p-4 text-sm">All {list.length} diary entries are added after this when you print or download the PDF. On screen, they&apos;re in History.</p>
               <div className="hidden print:block">
                 <FullDiary entries={list} />
               </div>

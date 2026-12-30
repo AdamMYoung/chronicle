@@ -95,7 +95,7 @@ export function Overview({ entries, all, range }: { entries: Entry[]; all: Entry
         )}
 
         {data.symptoms.length > 0 && (
-          <Section title="Most frequent symptoms" description={`${dayLabel(range.from)} – ${dayLabel(range.to)}`}>
+          <Section title="Most frequent symptoms" description={`${dayLabel(range.from)} – ${dayLabel(range.to)}. Counted from every diary, such as how you felt after eating.`}>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>

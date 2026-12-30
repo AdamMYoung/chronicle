@@ -2,6 +2,7 @@ import type { Entry } from "@/lib/db";
 import { sideOf } from "@/lib/body-map";
 import { arr } from "./stats";
 import { painkillerDays } from "./painkillers";
+import { headacheDays } from "./symptoms";
 
 export interface MonthHeadache {
   month: string;
@@ -16,10 +17,10 @@ export interface MonthHeadache {
  * to be alert to medication overuse headache when triptans, opioids, ergots or
  * combination painkillers are taken on 10+ days a month, or paracetamol,
  * aspirin or NSAIDs on 15+ days a month, for 3 months or more. Painkillers from
- * the medicines diary count too. Empty if no headaches were logged.
+ * the medicines diary count too, and headaches from any diary. Empty if no headaches were logged.
  */
 export function headacheByMonth(entries: Entry[]): MonthHeadache[] {
-  const headaches = new Set(entries.filter((e) => e.type === "headache").map((e) => e.day));
+  const headaches = headacheDays(entries);
   if (!headaches.size) return [];
   const { simple, strong } = painkillerDays(entries);
   const months = new Set([...headaches, ...simple, ...strong].map((d) => d.slice(0, 7)));

@@ -1,7 +1,9 @@
 import type { Entry } from "@/lib/db";
 import { shiftDay } from "@/lib/format";
 import { painkillerDays } from "./painkillers";
+import { ratingSummary } from "./ratings";
 import { averageOf } from "./stats";
+import { headacheDays, painScore } from "./symptoms";
 
 export interface Comparison {
   /** Days on each side. Always the same, so counts can be put side by side. */
@@ -18,11 +20,11 @@ const daysOf = (entries: Entry[], test: (e: Entry) => boolean) => new Set(entrie
 
 const MEASURES: { id: string; label: string; unit: string; of: (entries: Entry[]) => number | undefined; /** Only when this diary was kept. */ needs: (e: Entry) => boolean }[] = [
   { id: "symptom", label: "Symptom severity, average", unit: "/10", of: (es) => averageOf(es, "symptom", "severity"), needs: (e) => e.type === "symptom" },
-  { id: "headache", label: "Days with a headache", unit: "days", of: (es) => daysOf(es, (e) => e.type === "headache"), needs: (e) => e.type === "headache" },
+  { id: "headache", label: "Days with a headache", unit: "days", of: (es) => headacheDays(es).size, needs: (e) => headacheDays([e]).size > 0 },
   { id: "painkillers", label: "Days with a painkiller", unit: "days", of: (es) => painkillerDays(es).any.size, needs: (e) => painkillerDays([e]).any.size > 0 },
-  { id: "pain", label: "Pain, average", unit: "/10", of: (es) => averageOf(es, "pain", "severity"), needs: (e) => e.type === "pain" },
-  { id: "energy", label: "Energy, average (higher is better)", unit: "/10", of: (es) => averageOf(es, "energy", "energy"), needs: (e) => e.type === "energy" },
-  { id: "mood", label: "Mood, average (higher is better)", unit: "/10", of: (es) => averageOf(es, "mood", "mood"), needs: (e) => e.type === "mood" },
+  { id: "pain", label: "Pain, average", unit: "/10", of: (es) => ratingSummary(es, "pain").avg, needs: (e) => painScore(e) !== undefined || ratingSummary([e], "pain").days > 0 },
+  { id: "energy", label: "Energy, average (higher is better)", unit: "/10", of: (es) => ratingSummary(es, "energy").avg, needs: (e) => ratingSummary([e], "energy").days > 0 },
+  { id: "mood", label: "Mood, average (higher is better)", unit: "/10", of: (es) => ratingSummary(es, "mood").avg, needs: (e) => ratingSummary([e], "mood").days > 0 },
   { id: "sleep", label: "Sleep a night, average", unit: "hours", of: (es) => averageOf(es, "sleep", "hours"), needs: (e) => e.type === "sleep" },
   { id: "loose", label: "Days with loose stools (type 6–7)", unit: "days", of: (es) => daysOf(es, (e) => e.type === "bowel" && Number(e.values.bristol) >= 6), needs: (e) => e.type === "bowel" },
   { id: "recap", label: "Day overall, average (higher is better)", unit: "/10", of: (es) => averageOf(es, "recap", "overall"), needs: (e) => e.type === "recap" },

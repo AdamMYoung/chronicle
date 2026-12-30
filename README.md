@@ -108,13 +108,14 @@ The sums are in `src/lib/gestures.ts`. Swipes that start at the very edge of the
 **For my doctor**
 
 - **Appointments**: what's next, what you want to ask, and a big, short version to read from in the room, with space for what was said. Follow-up dates are brought up until something is booked
-- **GP report**: the first page is always one side of A4: your questions, effect on daily life, main symptoms, one line for each diary, medicines and results. The detailed breakdown and every entry follow it in the same PDF. Either can be left out, and there's a CSV
+- **GP report**: the first page is always one side of A4: your questions, effect on daily life, main symptoms, one line for each diary, medicines and results. The detailed breakdown and every entry follow it in the same PDF. Either can be left out, and there's a CSV. *Download PDF* makes the file on the device (`src/features/report/pdf.ts`, loaded only when it's tapped), so it doesn't depend on the browser's print dialog
 - **My story so far**: a timeline of what the diary knows (first logged symptoms, medicines, appointments, results) and anything you add, even if you only know the year
 - **Test results**: each test over time against the lab's range, with no interpretation
 
 **Ways to see your data**
 
 - **History**: a searchable, filterable list of everything, or a month shaded by how bad each day was. The diaries you picked are remembered on this device (never in the address). The search text isn't kept
+- **One count for each symptom**: nausea ticked after a meal, with a headache, while standing or in the symptom diary is the same nausea, and counts once a day. Insights, the GP report and the story all use `symptomsIn()` in `src/lib/analysis/symptoms.ts`. Headache days, crashes, pain, energy, mood, drinks and medicines are joined up across diaries in the same way. Only what someone said they had is used
 - **Insights**: charts, a simple "what tends to come before a bad day" comparison, and **before and after**: the same number of days either side of a date, such as starting a medicine. It says what changed, never why
 
 **Not losing it.** The browser is asked once, after the first save, to keep the diary when space runs low, and Settings says what it answered. Someone with ten or more entries and no backup is reminded now and then.

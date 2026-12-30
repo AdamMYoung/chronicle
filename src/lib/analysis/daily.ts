@@ -1,6 +1,7 @@
 import type { Entry } from "@/lib/db";
 import { shiftDay } from "@/lib/format";
 import { avg, num, round1 } from "./stats";
+import { headacheScore, painScore } from "./symptoms";
 
 export function daysBetween(from: string, to: string) {
   const out: string[] = [];
@@ -35,8 +36,8 @@ export function dailySeries(entries: Entry[], from: string, to: string): DayPoin
         .filter((e) => e.type === type || (recapField && e.type === "recap"))
         .map((e) => num(e.values[e.type === type ? field : recapField!]))
         .filter((x): x is number => x !== undefined);
-    const max = (type: string, field: string, recapField?: string) => {
-      const xs = pick(type, field, recapField);
+    const max = (score: (e: Entry) => number | undefined) => {
+      const xs = list.map(score).filter((x): x is number => x !== undefined);
       return xs.length ? Math.max(...xs) : undefined;
     };
     const mean = (type: string, field: string, recapField?: string) => round1(avg(pick(type, field, recapField)));
@@ -44,9 +45,9 @@ export function dailySeries(entries: Entry[], from: string, to: string): DayPoin
     return {
       day,
       label: new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
-      symptom: max("symptom", "severity"),
-      pain: max("pain", "severity", "pain"),
-      headache: max("headache", "severity"),
+      symptom: max((e) => (e.type === "symptom" ? num(e.values.severity) : undefined)),
+      pain: max((e) => (e.type === "recap" ? num(e.values.pain) : painScore(e))),
+      headache: max(headacheScore),
       energy: mean("energy", "energy", "energy"),
       sleep: mean("sleep", "hours"),
       mood: mean("mood", "mood", "mood"),

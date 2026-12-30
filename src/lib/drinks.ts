@@ -4,6 +4,7 @@
  */
 import type { Entry } from "./db";
 import { shiftDay } from "./format";
+import { TRACKER_MAP } from "./trackers";
 
 export const CAFFEINATED = ["coffee", "tea", "energy"];
 
@@ -28,20 +29,26 @@ export function drinkCount(e: Entry) {
   return typeof n === "number" && n >= 1 ? Math.round(n) : 1;
 }
 
+/** What a drink was, in the drinks diary's words. The bladder diary has it as text, so only an exact match is used. */
+function drinkType(e: Entry): string {
+  if (e.type === "drink") return String(e.values.type ?? "other");
+  const said = String(e.values.drinkType ?? "").trim().toLowerCase();
+  const field = TRACKER_MAP.drink.fields.find((f) => f.id === "type")!;
+  return ("options" in field && field.options.find((o) => o.value === said || o.label.toLowerCase() === said)?.value) || "other";
+}
+
 export function drinkTotals(entries: Entry[]): DrinkTotals {
   const t: DrinkTotals = { water: 0, total: 0, caffeinated: 0, alcohol: 0, counts: {} };
   for (const e of entries) {
     const ml = typeof e.values.amount === "number" ? e.values.amount : typeof e.values.volume === "number" ? e.values.volume : 0;
-    if (e.type === "drink") {
-      const type = String(e.values.type ?? "other");
+    if (e.type === "drink" || (e.type === "bladder" && e.values.kind === "drink")) {
+      const type = drinkType(e);
       const n = drinkCount(e);
       t.counts[type] = (t.counts[type] ?? 0) + n;
       t.total += ml;
       if (type === "water") t.water += ml;
       if (CAFFEINATED.includes(type)) t.caffeinated += n;
       if (type === "alcohol") t.alcohol += n;
-    } else if (e.type === "bladder" && e.values.kind === "drink") {
-      t.total += ml;
     }
   }
   return t;

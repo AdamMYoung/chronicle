@@ -3,7 +3,7 @@
  * two. Everything is cut to a fixed number of lines so it always fits one side
  * of A4; the pages after it have the rest. Counts only, no conclusions.
  */
-import { averageOf, bristolDistribution, dailyLifeSentences, headacheByMonth, headacheSides, impactStats, medicationSummary, painkillerDays, periodSummary, symptomStats, type SymptomStat } from "@/lib/analysis";
+import { averageOf, bristolDistribution, crashDays, dailyLifeSentences, headacheByMonth, headacheDays, headacheSides, impactStats, medicationSummary, painkillerDays, periodSummary, ratingSummary, symptomStats, type SymptomStat } from "@/lib/analysis";
 import type { Entry } from "@/lib/db";
 import { addedLater, dayLabel, plural, todayKey } from "@/lib/format";
 import { parseQuestions } from "@/features/appointments/next";
@@ -42,22 +42,22 @@ export function summariseForDoctor(entries: Entry[], questions: string): Summary
     if (text) lines.push({ title, text: `${text}.` });
   };
 
-  if (has("headache")) {
+  const headaches = headacheDays(list).size;
+  if (headaches) {
     const months = headacheByMonth(list).slice(-3);
     const s = headacheSides(list);
-    const days = new Set(list.filter((e) => e.type === "headache").map((e) => e.day)).size;
     const p = painkillerDays(list);
     const sided = s.left + s.right;
     add(
       "Headaches",
-      `${plural(days, "headache day")} (${months.map((m) => `${m.label}: ${m.headacheDays}`).join(", ")})`,
+      `${plural(headaches, "headache day")} (${months.map((m) => `${m.label}: ${m.headacheDays}`).join(", ")})`,
       `Painkillers on ${plural(p.any.size, "day")}${p.strong.size ? `, ${p.strong.size} with a triptan, opioid or combination` : ""}`,
       sided > 0 && `One-sided in ${sided} of ${sided + s.both + s.centre} with a place marked`,
     );
   }
-  if (has("pain")) {
-    const pain = list.filter((e) => e.type === "pain");
-    add("Pain", `Logged on ${plural(new Set(pain.map((e) => e.day)).size, "day")}, average ${averageOf(list, "pain", "severity") ?? "–"}/10`);
+  const pain = ratingSummary(list, "pain");
+  if (has("pain") && pain.days) {
+    add("Pain", `Logged on ${plural(pain.days, "day")}${pain.avg !== undefined ? `, average ${pain.avg}/10` : ""}`);
   }
   if (has("bowel")) {
     const b = bristolDistribution(list);
@@ -75,9 +75,9 @@ export function summariseForDoctor(entries: Entry[], questions: string): Summary
     add("Bladder", days > 0 && `About ${Math.round(wees.length / days)} wees a day over ${plural(days, "day")}`, leaks > 0 && plural(leaks, "leak"));
   }
   const sleep = averageOf(list, "sleep", "hours");
-  const energy = averageOf(list, "energy", "energy");
-  const crashes = list.filter((e) => e.type === "energy" && ["moderate", "severe"].includes(String(e.values.crash))).length;
-  add("Sleep and energy", sleep !== undefined && `${sleep} hours a night on average`, energy !== undefined && `Energy ${energy}/10`, crashes > 0 && `${plural(crashes, "crash", "crashes")} after activity`);
+  const energy = ratingSummary(list, "energy").avg;
+  const crashes = crashDays(list).size;
+  add("Sleep and energy", sleep !== undefined && `${sleep} hours a night on average`, energy !== undefined && `Energy ${energy}/10`, crashes > 0 && `A crash after activity on ${plural(crashes, "day")}`);
   if (has("standing")) {
     const rises = list
       .filter((e) => e.type === "standing" && typeof e.values.lying === "number")

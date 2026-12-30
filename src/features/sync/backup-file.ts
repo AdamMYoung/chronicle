@@ -7,6 +7,7 @@
  * folder. Restoring merges the file into this device's diary.
  */
 import { setSetting } from "@/lib/db";
+import { downloadFile } from "@/lib/download";
 import { buildSnapshot, mergeSnapshot, parse, serialise, type MergeResult } from "./snapshot";
 
 export async function createBackupFile(passphrase?: string): Promise<File> {
@@ -30,14 +31,7 @@ export async function shareOrDownload(file: File): Promise<"shared" | "downloade
       // fall through to download
     }
   }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  downloadFile(file);
   await setSetting("lastBackupAt", Date.now());
   return "downloaded";
 }

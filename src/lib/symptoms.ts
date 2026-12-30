@@ -130,3 +130,29 @@ export function symptomLabel(id: string): string {
 export function isKnownSymptom(id: string) {
   return byId.has(id);
 }
+
+/** Every way of writing a known symptom: its label, its id, and each side of a "Wind / gas" label. */
+const byName = new Map<string, string>();
+for (const { id, label } of SYMPTOMS) {
+  for (const name of [label, id.replace(/-/g, " "), ...label.split(" / ")]) {
+    const key = name.trim().toLowerCase();
+    if (!byName.has(key)) byName.set(key, id);
+  }
+}
+
+/** The known symptom written exactly like this ("nausea", "Fatigue"), if there is one. Never a guess. */
+export function findSymptom(text: string): string | undefined {
+  return byName.get(text.trim().toLowerCase());
+}
+
+/** One id for one symptom, so a typed-in "nausea" counts with the listed Nausea. */
+export function canonicalSymptom(id: string): string {
+  if (!id.startsWith("custom:")) return id;
+  const text = id.slice(7).trim();
+  return findSymptom(text) ?? `custom:${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
+/** Somewhere that hurts, so its severity is a pain score. Headaches are counted on their own. */
+const ALSO_PAIN = new Set(["joint-pain", "muscle-pain", "bladder-pain", "painful-bowel-movements"]);
+export const isHeadache = (id: string) => id === "headache" || id === "migraine";
+export const isPain = (id: string) => !isHeadache(id) && (byId.get(id)?.group === "Pain" || ALSO_PAIN.has(id));
